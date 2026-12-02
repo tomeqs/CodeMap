@@ -127,7 +127,10 @@ constructor, properties, fields from the class body and from `self.x = …`).
 * **Entry points:** `if __name__ == "__main__":`, `__main__.py`, `#!` scripts, `[project.scripts]` / console scripts,
   modules nothing imports whose top-level code calls something (scripts, examples), and what configuration modules
   (`settings.py`, `celeryconfig.py`, `docs/conf.py`…) name by dotted path.
-* **Tests:** `test_*.py`, `*_test.py`, `conftest.py`, `tests/`, and the folders pytest's `testpaths` names.
+* **Tests:** `test_*.py`, `*_test.py`, `conftest.py`, `tests/`, and a folder pytest's `testpaths` names when it is a
+  folder of tests: most of its files have a test file name (the project's `python_files` count). Celery's `t/unit` is
+  test code as a whole, helpers included; `testpaths = sklearn`, which names the package for its doctests, leaves
+  the package code.
 * **Unused code:** private names nothing references. A private member is not reported when code without types may
   use it (its name is used on an object of unknown type or in `getattr`, or it is a method of a class derived from a
   third-party class, which may call it as a hook); it is tagged `maybe-used`.
