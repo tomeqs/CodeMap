@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTypeScript } from '../src/load-typescript.mjs';
 import { analyze } from '../src/analyze.mjs';
+import { Resolver } from '../src/program.mjs';
 
 const ts = loadTypeScript();
 const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
@@ -664,4 +665,65 @@ test('an import through a path alias that leads nowhere is said in a warning, no
     '3 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): src/a.ts → @/gone/x, src/a.ts → ~/gone/y, src/a.ts → @lib/z.',
   ]);
   assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package'), [], 'an alias is never an npm package');
+});
+
+const VIEW = '<template><p>view</p></template>\n';
+
+test('a component (.vue) imported through a path alias is an edge, from code and from another component', () => {
+  const { graph, hasEdge, unused } = inline({
+    'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }',
+    'src/router.ts': [
+      "import HomeView from '@/views/HomeView.vue';",
+      "import Button from 'ui-lib/Button.vue';",
+      'export const routes = [',
+      "  { path: '/', component: HomeView },",
+      "  { path: '/about', component: () => import('@/views/AboutView.vue') },",
+      "  { path: '/gone', component: () => import('@/views/Gone.vue') },",
+      "  { path: '/button', component: Button },",
+      '];',
+      '',
+    ].join('\n'),
+    'src/views/HomeView.vue': "<script setup lang=\"ts\">\nimport Welcome from '@/components/Welcome.vue';\n</script>\n<template><Welcome /></template>\n",
+    'src/views/AboutView.vue': VIEW,
+    'src/components/Welcome.vue': VIEW,
+    // A component of an installed library stays the library's.
+    'node_modules/ui-lib/package.json': '{ "name": "ui-lib", "version": "1.0.0" }',
+    'node_modules/ui-lib/Button.vue': VIEW,
+  });
+  hasEdge(`${P}router.ts`, 'imports', `${P}views/HomeView.vue`);
+  hasEdge(`${P}router.ts`, 'imports', `${P}views/AboutView.vue`); // import() too
+  hasEdge(`${P}views/HomeView.vue`, 'imports', `${P}components/Welcome.vue`);
+  for (const view of ['views/HomeView.vue', 'views/AboutView.vue', 'components/Welcome.vue']) assert.ok(!unused.has(`${P}${view}`), `${view} is imported`);
+  assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package').map((n) => n.id), ['ts:npm:ui-lib']);
+  assert.deepEqual(graph.analysis.warnings, ['1 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): src/router.ts → @/views/Gone.vue.']);
+});
+
+test('components are found the way the compiler finds code: also through baseUrl, in JavaScript, for .svelte', () => {
+  const { graph, hasEdge } = inline({
+    'jsconfig.json': '{ "compilerOptions": { "baseUrl": "src", "moduleResolution": "node10" } }',
+    'src/main.js': "import Panel from 'parts/Panel.svelte';\nimport Card from 'parts/Card.vue';\nexport const all = [Panel, Card];\n",
+    'src/parts/Panel.svelte': '<p>panel</p>\n',
+    'src/parts/Card.vue': VIEW,
+  });
+  hasEdge(`${P}main.js`, 'imports', `${P}parts/Panel.svelte`);
+  hasEdge(`${P}main.js`, 'imports', `${P}parts/Card.vue`);
+  assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package'), []);
+  assert.deepEqual(graph.analysis.warnings, []);
+});
+
+test('only the edges of the map reach components: what the compiler is told about imports stays as it was', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemap-ts-'));
+  try {
+    mkdirSync(join(dir, 'src', 'views'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'views', 'Home.vue'), VIEW);
+    const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, paths: { '@/*': ['./src/*'] }, pathsBasePath: dir };
+    const resolver = new Resolver(ts, new Map());
+    const from = join(dir, 'src', 'main.ts');
+    assert.equal(resolver.resolve('@/views/Home.vue', from, options, undefined), undefined); // for the compiler: no such module, as before
+    const found = resolver.resolve('@/views/Home.vue', from, options, undefined, true);
+    assert.deepEqual([found.resolvedFileName.endsWith('/src/views/Home.vue'), found.isExternalLibraryImport], [true, false]);
+    assert.equal(resolver.resolve('@/views/Gone.vue', from, options, undefined, true), undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

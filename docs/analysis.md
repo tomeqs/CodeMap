@@ -57,6 +57,8 @@ functions, types, constants) and class members.
 * **Top-level code** (`module.exports = {…}`, assignments, `export default {…}`) is a member of its own, so what it uses
   is not "unused".
 * **Single-file components** (`.vue`, `.svelte`, `.astro`) are files on the map with the imports of their scripts.
+  Imports of a component are edges like imports of code: relative ones and those through a `paths` alias or
+  `baseUrl` (`import HomeView from '@/views/HomeView.vue'`).
 * **Entry points** come from:
   * `package.json` (`main`, `module`, `bin`, `exports`, also when built to `build/<format>/`);
   * files that run code;

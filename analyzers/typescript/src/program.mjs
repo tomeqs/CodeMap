@@ -4,6 +4,8 @@ import { packageName } from './ids.mjs';
 import { isComponent, isSource, toPosix } from './discover.mjs';
 
 const CODE = /\.d\.[cm]?ts$|\.[cm]?[jt]sx?$/;
+/** The declaration file the compiler looks for when a component is imported: Home.vue → Home.d.vue.ts. */
+const DECLARATION = /^(.*)\.d\.(vue|svelte|astro)\.ts$/;
 
 /**
  * Where the source of a built path may be: dist/server.js → src/server; build/legacy/index.cjs → src/legacy/index,
@@ -230,8 +232,28 @@ export class Resolver {
       }
     }
 
+    if (components && !resolved && !specifier.startsWith('.') && isComponent(specifier)) {
+      // '@/views/Home.vue': the compiler resolves no component, but it does look for the component's declaration
+      // file (Home.d.vue.ts). Told that there is one wherever there is a component, it finds the way through
+      // `paths`, `baseUrl` and package.json exactly as it does for code, and the answer is the component.
+      // (A relative './Home.vue' needs none of this: the importer's folder says where it is.)
+      const found = ts.resolveModuleName(specifier, containingFile, options, this.componentHost(), undefined, undefined, mode).resolvedModule;
+      const declaration = found && !found.isExternalLibraryImport ? DECLARATION.exec(found.resolvedFileName) : null;
+      const component = declaration && `${declaration[1]}.${declaration[2]}`;
+      if (component && ts.sys.fileExists(component)) resolved = local(toPosix(component));
+    }
+
     this.cache.set(key, resolved);
     return resolved;
+  }
+
+  /** The file system as the compiler asks for it, with a declaration file for every component (see {@link resolve}). */
+  componentHost() {
+    const sys = this.ts.sys;
+    return (this.probe ??= {
+      ...sys,
+      fileExists: (file) => sys.fileExists(file) || (DECLARATION.test(file) && sys.fileExists(file.replace(DECLARATION, '$1.$2'))),
+    });
   }
 
   /**
