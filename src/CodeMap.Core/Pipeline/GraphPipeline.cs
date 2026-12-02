@@ -78,6 +78,13 @@ public static class GraphPipeline
             CodeDiagnostics.Place(graph);
         }
 
+        // An empty map is a result too (a project file that lists no sources, a folder with a manifest and no code),
+        // but one that should not pass for a map of the code.
+        if (!graph.Nodes.Any(n => NodeLevels.IsType(n) && !n.External))
+        {
+            graph.Analysis.Warnings.Add($"The map is empty: no code was found in {Path.GetFileName(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}.");
+        }
+
         ct.ThrowIfCancellationRequested();
         var history = options.Git ? GitEnrichment.Read(graph, options, log) : null;
         return new RawGraph(graph, languageOfProject, options, history, carriedGit: null);

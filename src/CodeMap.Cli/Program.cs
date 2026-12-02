@@ -287,7 +287,7 @@ internal static class Cli
         CodeGraph graph;
         if (options.Export)
         {
-            graph = JsonExporter.Read(options.Input);
+            graph = JsonExporter.ReadMap(options.Input); // any other JSON file would export as an empty map
             Log($"Loaded {graph.Nodes.Count} nodes, {graph.Edges.Count} edges from {options.Input}");
         }
         else
