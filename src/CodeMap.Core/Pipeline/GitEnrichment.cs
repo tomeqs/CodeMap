@@ -12,6 +12,15 @@ internal static class GitEnrichment
     public static GitHistory? Read(CodeGraph graph, AnalyzerOptions options, Action<string> log)
     {
         var history = GitHistory.Read(graph.Source.Root, options.GitSince, options.GitMaxCommits, log);
+
+        // Said once, here, where the history is read: a map built again from a saved one keeps the line as it is
+        // (it is none of the warnings Finish writes and IsGitWarning takes out again).
+        if (history?.Warning is { } warning)
+        {
+            graph.Analysis.Warnings.Add(warning);
+            log(warning);
+        }
+
         return history is { CommitCount: > 0 } ? history : null;
     }
 
@@ -80,7 +89,7 @@ internal static class GitEnrichment
 
             if (commits.Count == 0) continue;
             node.SetMetric("commits", commits.Count);
-            node.SetMetric("churn", churn);
+            if (history.ChurnKnown) node.SetMetric("churn", churn);
             node.SetMetric("authors", authors.Count);
             node.SetMetric("ageDays", Math.Max(0, (now - last) / 86400));
         }

@@ -70,7 +70,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "The analyzer only reads the code, but in untrusted workspaces CodeMap ignores analyzer paths set by the workspace.",
+      "description": "The analyzer only reads the code. In untrusted workspaces CodeMap ignores analyzer paths set by the workspace and does not read git history (git would run under the workspace's own configuration), so the map has no churn, hotspots or change coupling until the workspace is trusted.",
       "restrictedConfigurations": [
         "codemap.analyzerPath",
         "codemap.dotnetPath",

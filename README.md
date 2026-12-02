@@ -85,6 +85,13 @@ Nothing needs to be built; after `dotnet restore`, NuGet types are recognised to
 | `codemap --version` | shows which languages are available |
 | `codemap export graph.codemap.json -f dgml` | converts an existing graph |
 
+**Code you do not trust.** CodeMap only reads the code: it does not build it and runs none of its scripts. The one
+program it starts in the analyzed folder is `git`, for churn, hotspots and change coupling, and git obeys the
+configuration of the repository it is in. CodeMap starts git by its full path, with options that keep that
+configuration from starting other programs and from downloading anything (a partial clone keeps its history, without
+churn, and the map says so). git still reads the files the configuration points at. For code you do not trust at all,
+`--no-git` leaves git out; the VS Code extension does that by itself in Restricted Mode.
+
 ## MCP server for AI agents
 
 `codemap mcp` lets an AI agent (Copilot in VS Code, Cursor, Claude Code…) read the structure of your code and find
