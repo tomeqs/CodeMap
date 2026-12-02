@@ -22,25 +22,12 @@ function sourceBases(dir, path) {
 }
 
 /**
- * Compiler options of a package: its tsconfig.json / jsconfig.json (or the nearest one above, up to the
- * analysis root; `extends` is followed), with what the analysis needs on top: JavaScript too, no emit, no
- * checking of libraries, no global @types packages (none are installed anyway).
+ * What the analysis needs on top of a config's options: JavaScript too, no emit, no checking of libraries, no
+ * global @types packages (none are installed anyway).
  */
-export function compilerOptions(ts, projectDir, root) {
-  let options = {};
-  for (let dir = projectDir; ; dir = dirname(dir)) {
-    const config = ['tsconfig.json', 'jsconfig.json'].map((c) => join(dir, c)).find(existsSync);
-    if (config) {
-      const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} });
-      if (parsed) options = parsed.options;
-      break;
-    }
-
-    if (dir === root || dir === dirname(dir) || !dir.startsWith(root)) break;
-  }
-
-  options = {
-    ...options,
+function finish(ts, given) {
+  const options = {
+    ...given,
     allowJs: true,
     checkJs: false,
     noEmit: true,
@@ -59,6 +46,128 @@ export function compilerOptions(ts, projectDir, root) {
   }
 
   return options;
+}
+
+/** Options a parsed config always has, whatever it says: they do not make it a config "with options of its own". */
+const NO_OPTIONS = new Set(['configFilePath', 'pathsBasePath', 'allowJs']);
+
+/**
+ * The tsconfig.json / jsconfig.json files of the packages, each parsed once (`extends` is followed).
+ *
+ * A config may hand its files on to others through `references`. create-vite and create-vue set every project up
+ * that way: tsconfig.json holds only `"files": []` and references to tsconfig.app.json and tsconfig.node.json,
+ * and `paths`, `strict` and `jsx` are in those. So the referenced configs are read too (and theirs), and each
+ * file gets the options of the first one that lists it.
+ */
+export class Configs {
+  constructor(ts) {
+    this.ts = ts;
+    this.read = new Map(); // config file → what it says, or null
+    this.host = { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} };
+    // The files of single-file components are listed too (a config includes them as "src/**/*.vue").
+    this.extra = ['.vue', '.svelte', '.astro'].map((extension) => ({ extension, isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }));
+  }
+
+  /** A config file: its options, the files it lists and the configs it refers to. */
+  parse(file) {
+    const key = toPosix(file);
+    if (this.read.has(key)) return this.read.get(key);
+    const ts = this.ts;
+    let config = null;
+    try {
+      // allowJs as a default (a config that turns it off keeps it off): JavaScript files are listed like the rest.
+      const parsed = ts.getParsedCommandLineOfConfigFile(file, { allowJs: true }, this.host, undefined, undefined, this.extra);
+      if (parsed) {
+        config = {
+          options: parsed.options,
+          fileNames: parsed.fileNames,
+          files: null, // the same as a set, made when a file is first looked up (only referenced configs need it)
+          references: (parsed.projectReferences ?? []).map((reference) => ts.resolveProjectReferencePath(reference)),
+          hasOptions: Object.keys(parsed.options).some((name) => !NO_OPTIONS.has(name)),
+          finished: null,
+        };
+      }
+    } catch {
+      config = null; // a config the compiler cannot read: as if it were not there
+    }
+
+    this.read.set(key, config);
+    return config;
+  }
+
+  /** The configs a config refers to, and those they refer to, in the order written; each once. */
+  referenced(file) {
+    const seen = new Set([toPosix(file)]);
+    const found = [];
+    const visit = (from) => {
+      for (const reference of this.parse(from)?.references ?? []) {
+        if (seen.has(toPosix(reference))) continue;
+        seen.add(toPosix(reference));
+        const config = this.parse(reference);
+        if (!config) continue;
+        found.push(config);
+        visit(reference);
+      }
+    };
+    visit(file);
+    return found;
+  }
+
+  finished(config) {
+    return (config.finished ??= finish(this.ts, config.options));
+  }
+
+  /** Does a config list a file (through `files` or `include`)? */
+  lists(config, path) {
+    return (config.files ??= new Set(config.fileNames.map(toPosix))).has(path);
+  }
+
+  /**
+   * The settings of a package: the options of its program, from its tsconfig.json / jsconfig.json (or the nearest one
+   * above, up to the analysis root), and `ownerOf(file)`: the options of the referenced config that lists a file,
+   * or null. Imports are resolved with the owner's options first, then with the program's.
+   *
+   * The program's options change only for a config that has none of its own (the generated `"files": []` kind):
+   * then they are those of the referenced config that lists most of the package's files.
+   */
+  forPackage(projectDir, root, files = []) {
+    let nearest = null;
+    let owners = [];
+    for (let dir = projectDir; ; dir = dirname(dir)) {
+      const file = ['tsconfig.json', 'jsconfig.json'].map((c) => join(dir, c)).find(existsSync);
+      if (file) {
+        nearest = this.parse(file);
+        if (nearest?.references.length) owners = this.referenced(file);
+        break;
+      }
+
+      if (dir === root || dir === dirname(dir) || !dir.startsWith(root)) break;
+    }
+
+    let main = nearest;
+    if (nearest && !nearest.hasOptions && owners.length) {
+      const paths = files.map(toPosix);
+      let most = 0;
+      for (const owner of owners) {
+        const listed = paths.reduce((n, path) => n + (this.lists(owner, path) ? 1 : 0), 0);
+        if (listed > most) [main, most] = [owner, listed];
+      }
+    }
+
+    const options = main ? this.finished(main) : finish(this.ts, {});
+    const known = new Map();
+    const ownerOf = (file) => {
+      if (!owners.length) return null;
+      const path = toPosix(file);
+      if (!known.has(path)) {
+        const owner = owners.find((o) => this.lists(o, path));
+        known.set(path, owner ? this.finished(owner) : null);
+      }
+
+      return known.get(path);
+    };
+    return { options, ownerOf };
+  }
 }
 
 /**
@@ -125,6 +234,15 @@ export class Resolver {
     return resolved;
   }
 
+  /**
+   * {@link resolve} for a file whose own config is another than its package's (see {@link Configs}): with the
+   * options of that config first, then with the package's, so that an alias either of them declares is followed.
+   */
+  resolveWith(specifier, containingFile, owner, options, mode, components = false) {
+    const first = owner && owner !== options ? this.resolve(specifier, containingFile, owner, mode, components) : undefined;
+    return first ?? this.resolve(specifier, containingFile, options, mode, components);
+  }
+
   /** The package (the nearest package.json with a name) a file is in. */
   packageOf(file) {
     const path = toPosix(file);
@@ -188,14 +306,20 @@ export class Resolver {
 
 /**
  * A compiler host whose files are parsed once for all packages (a file imported by ten packages is one
- * SourceFile) and whose imports go through the {@link Resolver}.
+ * SourceFile) and whose imports go through the {@link Resolver}; `ownerOf` gives the options of the config that
+ * lists a file, when that is not the package's own (see {@link Configs}).
  */
-export function createHost(ts, options, cache, resolver) {
+export function createHost(ts, options, cache, resolver, ownerOf = () => null) {
   const host = ts.createCompilerHost(options, true);
   const read = host.getSourceFile.bind(host);
+  // What else decides how a file is parsed: whether it is a module (moduleDetection; node16 / nodenext; JSX tags
+  // under react-jsx). Packages that differ in these do not share the parsed file.
+  const nodeModules = options.module >= ts.ModuleKind.Node16 && options.module <= ts.ModuleKind.NodeNext;
+  const jsxModules = options.jsx === ts.JsxEmit.ReactJSX || options.jsx === ts.JsxEmit.ReactJSXDev;
+  const parsing = `${options.moduleDetection ?? ''}:${nodeModules ? 'node' : ''}:${jsxModules ? 'jsx' : ''}`;
   host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
     const version = typeof languageVersion === 'object' ? `${languageVersion.languageVersion}:${languageVersion.impliedNodeFormat ?? ''}` : languageVersion;
-    const key = `${fileName}\u0000${version}`;
+    const key = `${fileName}\u0000${version}\u0000${parsing}`;
     let file = cache.get(key);
     if (!file) {
       file = read(fileName, languageVersion, onError, shouldCreate);
@@ -207,7 +331,7 @@ export function createHost(ts, options, cache, resolver) {
   host.resolveModuleNameLiterals = (literals, containingFile, _redirected, compilerOptions, containingSourceFile) =>
     literals.map((literal) => {
       const mode = ts.getModeForUsageLocation(containingSourceFile, literal, compilerOptions);
-      return { resolvedModule: resolver.resolve(literal.text, containingFile, compilerOptions, mode) };
+      return { resolvedModule: resolver.resolveWith(literal.text, containingFile, ownerOf(containingFile), compilerOptions, mode) };
     });
   return host;
 }

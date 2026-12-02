@@ -2,7 +2,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { Graph } from './graph.mjs';
 import { discover, isComponent, isGenerated, isQtTranslation, isTestFile, lineCount, toPosix } from './discover.mjs';
-import { Resolver, compilerOptions, createHost } from './program.mjs';
+import { Configs, Resolver, createHost } from './program.mjs';
 import { folderId, moduleId, packageId, projectId } from './ids.mjs';
 import { declareComponent, declareModule } from './extract/declarations.mjs';
 import { collectReferences } from './extract/references.mjs';
@@ -27,7 +27,7 @@ export function analyze(ts, request, log = () => {}) {
 
   const graph = new Graph();
   const files = new Map(); // file name as the compiler writes it → where it sits on the map
-  const stats = { unresolved: 0, unresolvedExamples: [], generated: 0, translations: 0 };
+  const stats = { unresolved: 0, unresolvedExamples: [], aliases: 0, aliasExamples: [], generated: 0, translations: 0 };
   const warnings = [];
   const diagnostics = [];
   const projectsByName = new Map(projects.map((p) => [p.name, p]));
@@ -119,15 +119,16 @@ export function analyze(ts, request, log = () => {}) {
 
   projects = projects.filter((p) => !noCode.has(p));
   const sourceCache = new Map();
+  const configs = new Configs(ts);
   const resolver = new Resolver(ts, packages, (file) => files.has(toPosix(file)), links);
   const shared = { di: { registrations: [], dependencies: [] }, claimed: new Map(), nestScopes: new Map(), express: { routers: new Map(), mounts: new Map(), routes: [] }, nest: { routes: [], prefixes: new Map() } };
   projects.forEach((project, i) => {
     if (!project.analyzedFiles.length && !project.components.length) return;
     log(`[${i + 1}/${projects.length}] ${project.name}: ${project.analyzedFiles.length + project.components.length} file(s)`);
-    const compilerOpts = compilerOptions(ts, project.dir, root);
-    const host = createHost(ts, compilerOpts, sourceCache, resolver);
+    const { options: compilerOpts, ownerOf } = configs.forPackage(project.dir, root, [...project.analyzedFiles, ...project.components]);
+    const host = createHost(ts, compilerOpts, sourceCache, resolver, ownerOf);
     const program = ts.createProgram({ rootNames: project.analyzedFiles, options: compilerOpts, host });
-    const ctx = { ts, program, checker: program.getTypeChecker(), graph, files, options: compilerOpts, resolver, stats, projectsByName, ensurePackage, ...shared };
+    const ctx = { ts, program, checker: program.getTypeChecker(), graph, files, options: compilerOpts, ownerOf, resolver, stats, projectsByName, ensurePackage, ...shared };
     const declared = [];
     for (const file of project.analyzedFiles) {
       const sf = program.getSourceFile(file);
@@ -176,6 +177,10 @@ export function analyze(ts, request, log = () => {}) {
   if (stats.unresolved) {
     const more = stats.unresolved > stats.unresolvedExamples.length ? ', …' : '';
     warnings.push(`${stats.unresolved} relative import(s) could not be resolved (paths only a bundler knows, or missing files): ${stats.unresolvedExamples.join(', ')}${more}.`);
+  }
+  if (stats.aliases) {
+    const more = stats.aliases > stats.aliasExamples.length ? ', …' : '';
+    warnings.push(`${stats.aliases} import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): ${stats.aliasExamples.join(', ')}${more}.`);
   }
   if (stats.translations) warnings.push(`${stats.translations} Qt translation file(s) (.ts files that hold XML) were skipped.`);
   if (stats.generated) warnings.push(`${stats.generated} generated file(s) were skipped.`);

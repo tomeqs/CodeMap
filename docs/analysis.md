@@ -36,6 +36,11 @@ the Node.js built into VS Code.
   as C++ projects keep them).
 * **What you can open:** a folder, a `package.json`, a `tsconfig.json` / `jsconfig.json`, or a single file.
 * **Monorepos:** npm, pnpm and yarn workspaces and tsconfig `paths`, without `npm install`.
+* **tsconfig:** the package's `tsconfig.json` / `jsconfig.json` (or the nearest one above), with `extends` followed. A
+  config that hands its files on through `references` (what create-vite and create-vue generate: `tsconfig.json` →
+  `tsconfig.app.json`, `tsconfig.node.json`) is followed too: each file gets the `paths` of the config that lists
+  it, and `strict` and `jsx` come from there when `tsconfig.json` has no options of its own. An import through an
+  alias no config declares (one only the bundler knows) makes no edge; a warning names such imports.
 
 The unit of the map is the **file**: packages (`package.json`) → folders → files → declarations (classes, interfaces,
 functions, types, constants) and class members.

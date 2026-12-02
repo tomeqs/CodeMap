@@ -8383,6 +8383,8 @@
         }
       ]
     },
-    "warnings": []
+    "warnings": [
+      "1 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): client/apps/web/src/main.ts → ~/app.config."
+    ]
   }
 }
