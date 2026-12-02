@@ -1,7 +1,7 @@
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { Graph } from './graph.mjs';
-import { discover, isComponent, isGenerated, isTestFile, lineCount, toPosix } from './discover.mjs';
+import { discover, isComponent, isGenerated, isQtTranslation, isTestFile, lineCount, toPosix } from './discover.mjs';
 import { Resolver, compilerOptions, createHost } from './program.mjs';
 import { folderId, moduleId, packageId, projectId } from './ids.mjs';
 import { declareComponent, declareModule } from './extract/declarations.mjs';
@@ -21,11 +21,13 @@ export function analyze(ts, request, log = () => {}) {
   const isFile = statSync(target).isFile();
   const root = resolve(request.root ?? (isFile ? dirname(target) : target));
   const options = request.options ?? {};
-  const { projects, packages, skippedTests, links } = discover(target, root, { includeTests: options.includeTests !== false });
+  const discovered = discover(target, root, { includeTests: options.includeTests !== false });
+  const { packages, skippedTests, links } = discovered;
+  let projects = discovered.projects;
 
   const graph = new Graph();
   const files = new Map(); // file name as the compiler writes it → where it sits on the map
-  const stats = { unresolved: 0, unresolvedExamples: [], generated: 0 };
+  const stats = { unresolved: 0, unresolvedExamples: [], generated: 0, translations: 0 };
   const warnings = [];
   const diagnostics = [];
   const projectsByName = new Map(projects.map((p) => [p.name, p]));
@@ -33,13 +35,20 @@ export function analyze(ts, request, log = () => {}) {
     if (!graph.has(packageId(name))) graph.addNode({ id: packageId(name), kind: 'package', name, fullName: name, signature: version || undefined, external: true });
   };
 
+  const noCode = new Set(); // projects whose files all turned out to be something else than code
   for (const project of projects) {
     const id = projectId(project.name);
     const analyzed = [];
     const components = [];
     let lines = 0;
+    let translations = 0;
     for (const file of project.files) {
       const text = ts.sys.readFile(file) ?? '';
+      if (isQtTranslation(file, text)) {
+        translations++;
+        continue;
+      }
+
       if (!options.includeGenerated && isGenerated(file, text)) {
         stats.generated++;
         continue;
@@ -69,6 +78,14 @@ export function analyze(ts, request, log = () => {}) {
 
     project.analyzedFiles = analyzed;
     project.components = components;
+    stats.translations += translations;
+    if (translations > 0 && translations === project.files.length) {
+      // Nothing but translations (the .ts files of a C++ project): no package, as for a folder without files.
+      noCode.add(project);
+      projectsByName.delete(project.name);
+      continue;
+    }
+
     const json = project.json;
     const manifestFile = join(project.dir, 'package.json');
     // A folder inside a package: its package.json is above the root, where the map has no files.
@@ -100,6 +117,7 @@ export function analyze(ts, request, log = () => {}) {
     }
   }
 
+  projects = projects.filter((p) => !noCode.has(p));
   const sourceCache = new Map();
   const resolver = new Resolver(ts, packages, (file) => files.has(toPosix(file)), links);
   const shared = { di: { registrations: [], dependencies: [] }, claimed: new Map(), nestScopes: new Map(), express: { routers: new Map(), mounts: new Map(), routes: [] }, nest: { routes: [], prefixes: new Map() } };
@@ -159,6 +177,7 @@ export function analyze(ts, request, log = () => {}) {
     const more = stats.unresolved > stats.unresolvedExamples.length ? ', …' : '';
     warnings.push(`${stats.unresolved} relative import(s) could not be resolved (paths only a bundler knows, or missing files): ${stats.unresolvedExamples.join(', ')}${more}.`);
   }
+  if (stats.translations) warnings.push(`${stats.translations} Qt translation file(s) (.ts files that hold XML) were skipped.`);
   if (stats.generated) warnings.push(`${stats.generated} generated file(s) were skipped.`);
   if (skippedTests) warnings.push(`${skippedTests} test file(s) were left out.`);
 

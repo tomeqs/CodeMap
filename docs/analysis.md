@@ -31,7 +31,9 @@ The ready-made program has .NET built in. If the .NET SDK is installed, `codemap
 A plugin (`analyzers/typescript`, included in the releases) that needs **Node.js 18+**. The VS Code extension runs it on
 the Node.js built into VS Code.
 
-* **Files:** `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` (CommonJS too).
+* **Files:** `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` (CommonJS too). Not read: declaration files
+  (`.d.ts`), minified bundles, generated files unless asked for, and Qt translation files (XML in a file named `.ts`,
+  as C++ projects keep them).
 * **What you can open:** a folder, a `package.json`, a `tsconfig.json` / `jsconfig.json`, or a single file.
 * **Monorepos:** npm, pnpm and yarn workspaces and tsconfig `paths`, without `npm install`.
 

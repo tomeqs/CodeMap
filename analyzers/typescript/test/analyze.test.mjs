@@ -205,6 +205,56 @@ function inline(files, links = {}) {
   }
 }
 
+const QT = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n<TS version="2.1" language="de_DE">\n<context>\n    <name>MainWindow</name>\n    <message>\n        <source>Open</source>\n        <translation>Öffnen</translation>\n    </message>\n</context>\n</TS>\n';
+
+test('Qt translation files (.ts that holds XML) are not read as TypeScript', () => {
+  const { graph, node } = inline({
+    'src/app.ts': 'export const app = 1;\n',
+    'src/lang/app_de.ts': QT,
+    'src/lang/app_fr.ts': `\uFEFF${QT}`, // with a byte order mark
+    'src/lang/app_pl.ts': '<TS version="2.1" language="pl">\n<context></context>\n</TS>\n', // no XML declaration
+    'src/lang/app_it.ts': '\n<!DOCTYPE TS><TS version="2.0"></TS>',
+    // TypeScript may start with "<" too: a type assertion. These stay code.
+    'src/state.ts': '<TState>(globalThis as any).state;\ntype TState = { n: number };\nexport const n = 1;\n',
+    'src/ts.ts': '<TS>(globalThis as any).ts;\ntype TS = number;\nexport const m = 2;\n',
+  });
+  for (const file of ['app.ts', 'state.ts', 'ts.ts']) node(`${P}${file}`);
+  assert.ok(!graph.nodes.some((n) => n.id.includes('lang')), 'no translation file is on the map');
+  assert.deepEqual(node('ts:project:pkg').metrics.files, 3);
+  assert.deepEqual(graph.analysis.warnings, ['4 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+});
+
+test('a folder whose .ts files are all Qt translations is no package', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemap-ts-'));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  try {
+    // A C++ application: translations in lang/, a small web UI with its own package.json.
+    write('app/lang/app_de.ts', QT);
+    write('app/lang/app_fr.ts', QT);
+    write('app/webui/package.json', '{ "name": "webui" }');
+    write('app/webui/main.js', 'export const ui = 1;\n');
+    const graph = analyze(ts, { target: join(dir, 'app'), root: join(dir, 'app'), options: {} });
+    assert.deepEqual(graph.nodes.filter((n) => n.kind === 'project').map((n) => n.id), ['ts:project:webui']);
+    assert.ok(graph.nodes.every((n) => !n.id.startsWith('ts:app') && !n.id.startsWith('ts:ns:app')), 'nothing of the package named after the folder is left');
+    assert.deepEqual(graph.analysis.warnings, ['2 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+
+    const only = analyze(ts, { target: join(dir, 'app', 'lang'), root: join(dir, 'app', 'lang'), options: {} });
+    assert.deepEqual([only.nodes, only.edges], [[], []]);
+    assert.deepEqual(only.analysis.warnings, ['2 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+
+    // A package whose files are all generated is another matter: it stays, empty, as before.
+    write('gen/package.json', '{ "name": "gen" }');
+    write('gen/api.generated.ts', 'export const api = 1;\n');
+    const generated = analyze(ts, { target: join(dir, 'gen'), root: join(dir, 'gen'), options: {} });
+    assert.deepEqual(generated.nodes.map((n) => [n.id, n.metrics?.files]), [['ts:project:gen', 0]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('functions put in an object by shorthand ({ list }) are referenced', () => {
   const { hasEdge } = inline({
     'src/handlers.ts': 'function list() { return 1; }\nfunction place() { return 2; }\nexport const handlers = { list, place };\nexport function api() { return { list }; }\n',
