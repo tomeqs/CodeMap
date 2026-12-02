@@ -31,9 +31,16 @@ The ready-made program has .NET built in. If the .NET SDK is installed, `codemap
 A plugin (`analyzers/typescript`, included in the releases) that needs **Node.js 18+**. The VS Code extension runs it on
 the Node.js built into VS Code.
 
-* **Files:** `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` (CommonJS too).
+* **Files:** `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` (CommonJS too). Not read: declaration files
+  (`.d.ts`), minified bundles, generated files unless asked for, and Qt translation files (XML in a file named `.ts`,
+  as C++ projects keep them).
 * **What you can open:** a folder, a `package.json`, a `tsconfig.json` / `jsconfig.json`, or a single file.
 * **Monorepos:** npm, pnpm and yarn workspaces and tsconfig `paths`, without `npm install`.
+* **tsconfig:** the package's `tsconfig.json` / `jsconfig.json` (or the nearest one above), with `extends` followed. A
+  config that hands its files on through `references` (what create-vite and create-vue generate: `tsconfig.json` →
+  `tsconfig.app.json`, `tsconfig.node.json`) is followed too: each file gets the `paths` of the config that lists
+  it, and `strict` and `jsx` come from there when `tsconfig.json` has no options of its own. An import through an
+  alias no config declares (one only the bundler knows) makes no edge; a warning names such imports.
 
 The unit of the map is the **file**: packages (`package.json`) → folders → files → declarations (classes, interfaces,
 functions, types, constants) and class members.
@@ -50,6 +57,8 @@ functions, types, constants) and class members.
 * **Top-level code** (`module.exports = {…}`, assignments, `export default {…}`) is a member of its own, so what it uses
   is not "unused".
 * **Single-file components** (`.vue`, `.svelte`, `.astro`) are files on the map with the imports of their scripts.
+  Imports of a component are edges like imports of code: relative ones and those through a `paths` alias or
+  `baseUrl` (`import HomeView from '@/views/HomeView.vue'`).
 * **Entry points** come from:
   * `package.json` (`main`, `module`, `bin`, `exports`, also when built to `build/<format>/`);
   * files that run code;
@@ -118,7 +127,10 @@ constructor, properties, fields from the class body and from `self.x = …`).
 * **Entry points:** `if __name__ == "__main__":`, `__main__.py`, `#!` scripts, `[project.scripts]` / console scripts,
   modules nothing imports whose top-level code calls something (scripts, examples), and what configuration modules
   (`settings.py`, `celeryconfig.py`, `docs/conf.py`…) name by dotted path.
-* **Tests:** `test_*.py`, `*_test.py`, `conftest.py`, `tests/`, and the folders pytest's `testpaths` names.
+* **Tests:** `test_*.py`, `*_test.py`, `conftest.py`, `tests/`, and a folder pytest's `testpaths` names when it is a
+  folder of tests: most of its files have a test file name (the project's `python_files` count). Celery's `t/unit` is
+  test code as a whole, helpers included; `testpaths = sklearn`, which names the package for its doctests, leaves
+  the package code.
 * **Unused code:** private names nothing references. A private member is not reported when code without types may
   use it (its name is used on an object of unknown type or in `getattr`, or it is a method of a class derived from a
   third-party class, which may call it as a hook); it is tagged `maybe-used`.

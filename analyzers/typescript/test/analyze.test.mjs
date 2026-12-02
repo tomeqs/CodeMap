@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTypeScript } from '../src/load-typescript.mjs';
 import { analyze } from '../src/analyze.mjs';
+import { Resolver } from '../src/program.mjs';
 
 const ts = loadTypeScript();
 const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
@@ -181,9 +182,9 @@ test('path aliases are local code, not npm packages', () => {
 
 /**
  * A package `pkg` with these files in a temporary folder, analyzed as CodeMap asks; removed afterwards.
- * `links` are symbolic links to make first: { 'src/linked.ts': '../shared/real.ts' }.
+ * `links` are symbolic links to make first: { 'src/linked.ts': '../shared/real.ts' }; `options` are the analysis options.
  */
-function inline(files, links = {}) {
+function inline(files, links = {}, options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'codemap-ts-'));
   try {
     writeFileSync(join(dir, 'package.json'), '{ "name": "pkg" }');
@@ -194,7 +195,7 @@ function inline(files, links = {}) {
 
     for (const [path, target] of Object.entries(links)) symlinkSync(target, join(dir, path));
 
-    const graph = analyze(ts, { target: dir, root: dir, options: {} });
+    const graph = analyze(ts, { target: dir, root: dir, options });
     const node = (id) => graph.nodes.find((n) => n.id === id) ?? assert.fail(`no node ${id}; nodes: ${graph.nodes.map((n) => n.id).join(', ')}`);
     const hasEdge = (source, kind, target) => assert.ok(graph.edges.some((e) => e.source === source && e.kind === kind && e.target === target), `missing ${source} -${kind}-> ${target}; from it: ${graph.edges.filter((e) => e.source === source).map((e) => `${e.kind} ${e.target}`).join(', ')}`);
     const noEdge = (source, kind, target) => assert.ok(!graph.edges.some((e) => e.source === source && e.kind === kind && e.target === target), `unexpected ${source} -${kind}-> ${target}`);
@@ -204,6 +205,56 @@ function inline(files, links = {}) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const QT = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n<TS version="2.1" language="de_DE">\n<context>\n    <name>MainWindow</name>\n    <message>\n        <source>Open</source>\n        <translation>Öffnen</translation>\n    </message>\n</context>\n</TS>\n';
+
+test('Qt translation files (.ts that holds XML) are not read as TypeScript', () => {
+  const { graph, node } = inline({
+    'src/app.ts': 'export const app = 1;\n',
+    'src/lang/app_de.ts': QT,
+    'src/lang/app_fr.ts': `\uFEFF${QT}`, // with a byte order mark
+    'src/lang/app_pl.ts': '<TS version="2.1" language="pl">\n<context></context>\n</TS>\n', // no XML declaration
+    'src/lang/app_it.ts': '\n<!DOCTYPE TS><TS version="2.0"></TS>',
+    // TypeScript may start with "<" too: a type assertion. These stay code.
+    'src/state.ts': '<TState>(globalThis as any).state;\ntype TState = { n: number };\nexport const n = 1;\n',
+    'src/ts.ts': '<TS>(globalThis as any).ts;\ntype TS = number;\nexport const m = 2;\n',
+  });
+  for (const file of ['app.ts', 'state.ts', 'ts.ts']) node(`${P}${file}`);
+  assert.ok(!graph.nodes.some((n) => n.id.includes('lang')), 'no translation file is on the map');
+  assert.deepEqual(node('ts:project:pkg').metrics.files, 3);
+  assert.deepEqual(graph.analysis.warnings, ['4 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+});
+
+test('a folder whose .ts files are all Qt translations is no package', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemap-ts-'));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  try {
+    // A C++ application: translations in lang/, a small web UI with its own package.json.
+    write('app/lang/app_de.ts', QT);
+    write('app/lang/app_fr.ts', QT);
+    write('app/webui/package.json', '{ "name": "webui" }');
+    write('app/webui/main.js', 'export const ui = 1;\n');
+    const graph = analyze(ts, { target: join(dir, 'app'), root: join(dir, 'app'), options: {} });
+    assert.deepEqual(graph.nodes.filter((n) => n.kind === 'project').map((n) => n.id), ['ts:project:webui']);
+    assert.ok(graph.nodes.every((n) => !n.id.startsWith('ts:app') && !n.id.startsWith('ts:ns:app')), 'nothing of the package named after the folder is left');
+    assert.deepEqual(graph.analysis.warnings, ['2 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+
+    const only = analyze(ts, { target: join(dir, 'app', 'lang'), root: join(dir, 'app', 'lang'), options: {} });
+    assert.deepEqual([only.nodes, only.edges], [[], []]);
+    assert.deepEqual(only.analysis.warnings, ['2 Qt translation file(s) (.ts files that hold XML) were skipped.']);
+
+    // A package whose files are all generated is another matter: it stays, empty, as before.
+    write('gen/package.json', '{ "name": "gen" }');
+    write('gen/api.generated.ts', 'export const api = 1;\n');
+    const generated = analyze(ts, { target: join(dir, 'gen'), root: join(dir, 'gen'), options: {} });
+    assert.deepEqual(generated.nodes.map((n) => [n.id, n.metrics?.files]), [['ts:project:gen', 0]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('functions put in an object by shorthand ({ list }) are referenced', () => {
   const { hasEdge } = inline({
@@ -543,4 +594,136 @@ test('the warning about unresolved imports names where they are', () => {
     'src/b.ts': "import { y } from '../gone/y';\nexport const b = y;\n",
   });
   assert.deepEqual(graph.analysis.warnings, ['2 relative import(s) could not be resolved (paths only a bundler knows, or missing files): src/a.ts → ./missing, src/b.ts → ../gone/y.']);
+});
+
+// What create-vite and create-vue write: tsconfig.json lists no files and no options, only the configs that do.
+const REFERENCES = {
+  'tsconfig.json': '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }] }',
+  'tsconfig.node.json': '{ "compilerOptions": { "composite": true, "module": "ESNext", "moduleResolution": "bundler" }, "include": ["vite.config.ts"] }',
+  'vite.config.ts': 'export default { plugins: [] };\n',
+};
+const UTIL = 'export function find(name: string): string | null {\n  return name ? name : null;\n}\n';
+const MAIN = "import { find } from '@/lib/util';\nexport function size(): number {\n  return find('a').length;\n}\n";
+const compiler = (graph) => graph.analysis.diagnostics.filter((d) => d.source === 'compiler').map((d) => [d.rule, d.location.file, d.location.line]);
+
+test('a tsconfig.json that only refers to other configs: each file has the options of the config that lists it', () => {
+  const { graph, hasEdge } = inline({
+    ...REFERENCES,
+    'tsconfig.app.json': '{ "compilerOptions": { "composite": true, "strict": true, "module": "ESNext", "moduleResolution": "bundler", "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }',
+    'src/lib/util.ts': UTIL,
+    'src/main.ts': MAIN,
+    'src/legacy.js': "import { find } from '@/lib/util';\nexport const legacy = find;\n",
+    'src/App.vue': "<script setup lang=\"ts\">\nimport { find } from '@/lib/util';\nconst found = find('a');\n</script>\n<template><p>{{ found }}</p></template>\n",
+  }, {}, { checks: true });
+  // The alias is declared in tsconfig.app.json, which the package's tsconfig.json only refers to.
+  hasEdge(`${P}main.ts`, 'imports', `${P}lib/util.ts`);
+  hasEdge(`${P}main.ts#size`, 'calls', `${P}lib/util.ts#find`);
+  hasEdge(`${P}legacy.js`, 'imports', `${P}lib/util.ts`);
+  hasEdge(`${P}App.vue`, 'imports', `${P}lib/util.ts`);
+  // So is "strict": with it the compiler sees that find() may return null.
+  assert.deepEqual(compiler(graph), [['TS2531', 'src/main.ts', 3]]);
+  assert.deepEqual(graph.analysis.warnings, []);
+});
+
+test('a tsconfig.json with options of its own keeps them, and the configs it refers to add their aliases', () => {
+  const { graph, hasEdge } = inline({
+    'tsconfig.json': '{ "compilerOptions": { "baseUrl": ".", "paths": { "@root/*": ["src/*"] } }, "references": [{ "path": "./tsconfig.app.json" }, { "path": "./missing" }] }',
+    // It refers back to the first one (a loop) and has an alias of its own.
+    'tsconfig.app.json': '{ "compilerOptions": { "composite": true, "strict": true, "paths": { "@/*": ["./src/*"] } }, "include": ["src"], "references": [{ "path": "." }] }',
+    'src/lib/util.ts': UTIL,
+    'src/lib/other.ts': 'export const other = 1;\n',
+    'src/main.ts': `import { other } from '@root/lib/other';\n${MAIN}export const o = other;\n`,
+  }, {}, { checks: true });
+  hasEdge(`${P}main.ts`, 'imports', `${P}lib/other.ts`); // as before
+  hasEdge(`${P}main.ts`, 'imports', `${P}lib/util.ts`); // new: the alias of the referenced config
+  assert.deepEqual(compiler(graph), []); // the package is compiled with its own tsconfig.json, which is not strict
+  assert.deepEqual(graph.analysis.warnings, []);
+});
+
+test('an import through a path alias that leads nowhere is said in a warning, not dropped silently', () => {
+  const { graph } = inline({
+    ...REFERENCES,
+    // "*" is the catch-all pattern: every import fits it, so it says nothing about an import.
+    'tsconfig.app.json': '{ "compilerOptions": { "paths": { "@lib/*": ["./src/lib/*"], "*": ["./types/*"] } }, "include": ["src"] }',
+    'src/lib/util.ts': UTIL,
+    'src/a.ts': [
+      "import { find } from '@lib/util';", // found
+      "import { x } from '@/gone/x';", // no config declares "@/"
+      "import { y } from '~/gone/y';",
+      "import { z } from '@lib/z';", // declared, but there is no such file
+      "import logo from '@/assets/logo.svg';", // not code
+      "import list from '@/data/list.txt?raw';",
+      "import worker from '@/worker?worker';",
+      "import { page } from '$app/state';", // modules a framework makes up
+      "import { h } from '#imports';",
+      "import { q } from 'somewhere';", // fits only the catch-all
+      'export const all = [find, x, y, z, logo, list, worker, page, h, q];',
+      '',
+    ].join('\n'),
+  });
+  assert.deepEqual(graph.analysis.warnings, [
+    '3 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): src/a.ts → @/gone/x, src/a.ts → ~/gone/y, src/a.ts → @lib/z.',
+  ]);
+  assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package'), [], 'an alias is never an npm package');
+});
+
+const VIEW = '<template><p>view</p></template>\n';
+
+test('a component (.vue) imported through a path alias is an edge, from code and from another component', () => {
+  const { graph, hasEdge, unused } = inline({
+    'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }',
+    'src/router.ts': [
+      "import HomeView from '@/views/HomeView.vue';",
+      "import Button from 'ui-lib/Button.vue';",
+      'export const routes = [',
+      "  { path: '/', component: HomeView },",
+      "  { path: '/about', component: () => import('@/views/AboutView.vue') },",
+      "  { path: '/gone', component: () => import('@/views/Gone.vue') },",
+      "  { path: '/button', component: Button },",
+      '];',
+      '',
+    ].join('\n'),
+    'src/views/HomeView.vue': "<script setup lang=\"ts\">\nimport Welcome from '@/components/Welcome.vue';\n</script>\n<template><Welcome /></template>\n",
+    'src/views/AboutView.vue': VIEW,
+    'src/components/Welcome.vue': VIEW,
+    // A component of an installed library stays the library's.
+    'node_modules/ui-lib/package.json': '{ "name": "ui-lib", "version": "1.0.0" }',
+    'node_modules/ui-lib/Button.vue': VIEW,
+  });
+  hasEdge(`${P}router.ts`, 'imports', `${P}views/HomeView.vue`);
+  hasEdge(`${P}router.ts`, 'imports', `${P}views/AboutView.vue`); // import() too
+  hasEdge(`${P}views/HomeView.vue`, 'imports', `${P}components/Welcome.vue`);
+  for (const view of ['views/HomeView.vue', 'views/AboutView.vue', 'components/Welcome.vue']) assert.ok(!unused.has(`${P}${view}`), `${view} is imported`);
+  assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package').map((n) => n.id), ['ts:npm:ui-lib']);
+  assert.deepEqual(graph.analysis.warnings, ['1 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): src/router.ts → @/views/Gone.vue.']);
+});
+
+test('components are found the way the compiler finds code: also through baseUrl, in JavaScript, for .svelte', () => {
+  const { graph, hasEdge } = inline({
+    'jsconfig.json': '{ "compilerOptions": { "baseUrl": "src", "moduleResolution": "node10" } }',
+    'src/main.js': "import Panel from 'parts/Panel.svelte';\nimport Card from 'parts/Card.vue';\nexport const all = [Panel, Card];\n",
+    'src/parts/Panel.svelte': '<p>panel</p>\n',
+    'src/parts/Card.vue': VIEW,
+  });
+  hasEdge(`${P}main.js`, 'imports', `${P}parts/Panel.svelte`);
+  hasEdge(`${P}main.js`, 'imports', `${P}parts/Card.vue`);
+  assert.deepEqual(graph.nodes.filter((n) => n.kind === 'package'), []);
+  assert.deepEqual(graph.analysis.warnings, []);
+});
+
+test('only the edges of the map reach components: what the compiler is told about imports stays as it was', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemap-ts-'));
+  try {
+    mkdirSync(join(dir, 'src', 'views'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'views', 'Home.vue'), VIEW);
+    const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, paths: { '@/*': ['./src/*'] }, pathsBasePath: dir };
+    const resolver = new Resolver(ts, new Map());
+    const from = join(dir, 'src', 'main.ts');
+    assert.equal(resolver.resolve('@/views/Home.vue', from, options, undefined), undefined); // for the compiler: no such module, as before
+    const found = resolver.resolve('@/views/Home.vue', from, options, undefined, true);
+    assert.deepEqual([found.resolvedFileName.endsWith('/src/views/Home.vue'), found.isExternalLibraryImport], [true, false]);
+    assert.equal(resolver.resolve('@/views/Gone.vue', from, options, undefined, true), undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -283,11 +283,12 @@ function withAnalyzer({ root, settings = {}, python } = {}) {
   const fakeExtension = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ext-'));
   fs.mkdirSync(path.join(fakeExtension, 'media'));
   fs.copyFileSync(path.join(__dirname, 'fixtures', 'viewer.html'), path.join(fakeExtension, 'media', 'viewer.html'));
-  const runs = { count: 0, active: 0, most: 0, next: [], wait: null };
+  const runs = { count: 0, active: 0, most: 0, next: [], wait: null, options: [] };
   const analyzer = require('../../src/analyzer');
   analyzer.resolveAnalyzer = () => ({ label: 'test analyzer' });
-  analyzer.runAnalyzer = async (_analyzer, target) => {
+  analyzer.runAnalyzer = async (_analyzer, target, options) => {
     runs.count++;
+    runs.options.push(options);
     runs.most = Math.max(runs.most, ++runs.active);
     try {
       if (runs.wait) await runs.wait;
@@ -309,6 +310,52 @@ function withAnalyzer({ root, settings = {}, python } = {}) {
 }
 
 const graph = (...files) => ({ format: 'codemap', nodes: files.map((file, i) => ({ id: `n${i}`, location: { file, line: 1 } })), edges: [] });
+
+test('git history is read only in a trusted workspace, and the map is made again once trust is granted', { timeout: 30000 }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ws-'));
+  const { controller, context, runs, log, vscode, trustEmitter, done } = withAnalyzer({ root, settings: { gitHistory: true } });
+  try {
+    vscode.workspace.isTrusted = false; // Restricted Mode
+    await context.workspaceState.update('codemap.target', root);
+    controller.createPanel(1);
+    log.panels[0].receive({ type: 'ready' });
+    runs.doc = graph('a.cs');
+    await controller.analyze();
+    assert.equal(runs.count, 1);
+    assert.equal(runs.options[0].gitHistory, false, 'git does not run in a folder the user has not trusted');
+    assert.ok(require('../../src/analyzer').analyzerArgs(root, '/out', runs.options[0]).includes('--no-git'));
+    assert.match(controller.output.lines.join('\n'), /Git history is not read in Restricted Mode/);
+
+    vscode.workspace.isTrusted = true;
+    trustEmitter.fire();
+    await until(() => runs.count === 2 && !controller.running, 5000);
+    assert.equal(runs.options[1].gitHistory, true, 'trusted: the history is read');
+    assert.doesNotMatch(controller.output.lines.slice(controller.output.lines.findLastIndex((l) => l.includes('test analyzer'))).join('\n'), /Restricted Mode/);
+  } finally {
+    done();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the setting that turns git history off holds in a trusted workspace too', { timeout: 30000 }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ws-'));
+  const { controller, context, runs, log, trustEmitter, done } = withAnalyzer({ root, settings: { gitHistory: false } });
+  try {
+    await context.workspaceState.update('codemap.target', root);
+    controller.createPanel(1);
+    log.panels[0].receive({ type: 'ready' });
+    runs.doc = graph('a.cs');
+    await controller.analyze();
+    assert.equal(runs.options[0].gitHistory, false);
+    assert.doesNotMatch(controller.output.lines.join('\n'), /Restricted Mode/);
+    trustEmitter.fire(); // nothing to gain from another analysis
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(runs.count, 1);
+  } finally {
+    done();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('one analysis at a time, also while the Python interpreter is still being found', { timeout: 30000 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ws-'));

@@ -35,6 +35,11 @@ needs Python 3.9+; `CODEMAP_PYTHON` points at one that is not on `PATH` (or at a
 Options: `codemap mcp [path] [--root <dir>] [--no-watch] [--no-checks] [--no-git] [--lang <list>] [--plugins <dir>]
 [--browser <path>] [--max-output <n>]`.
 
+The server only reads the code. The one program it starts in an analyzed folder is `git`, for churn, hotspots and
+change coupling: by its full path, with options that keep the repository's own git configuration from starting other
+programs and from downloading anything. Start the server with `--no-git` when the agent works on code you do not
+trust at all; the maps then have no git data.
+
 ## Tools
 
 | Tool | What it gives the agent |

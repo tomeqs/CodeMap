@@ -314,10 +314,14 @@ class CodeMapController {
         analyzerPath: settings.get('analyzerPath'),
         dotnetPath: settings.get('dotnetPath'),
       });
+      // Reading the history runs git in the analyzed folder, under that folder's own git configuration: only in
+      // a workspace the user trusts (Restricted Mode gets the map without churn, hotspots and change coupling).
+      const gitHistory = settings.get('gitHistory', true) !== false;
+      const trusted = vscode.workspace.isTrusted !== false;
       const options = {
         includeTests: settings.get('includeTests', true),
         includeExternal: settings.get('includeExternal', false),
-        gitHistory: settings.get('gitHistory', true),
+        gitHistory: gitHistory && trusted,
         nodePath: settings.get('nodePath'),
         pythonPath: settings.get('pythonPath'),
         pythonInterpreter: settings.get('pythonPath') ? undefined : await this.python.current(vscode.workspace.workspaceFolders?.[0]?.uri),
@@ -327,6 +331,7 @@ class CodeMapController {
       this.updateStatus();
       this.send({ type: 'status', text: preserve ? 'Updating the map…' : `Analyzing ${path.basename(target)}…` });
       this.output.appendLine(`\n[${new Date().toLocaleTimeString()}] ${target} (${analyzer.label})`);
+      if (gitHistory && !trusted) this.output.appendLine('Git history is not read in Restricted Mode (git would run under the configuration of a folder you have not trusted). Trust the workspace to get churn, hotspots and change coupling.');
       const doc = await vscode.window.withProgress(
         { location: preserve ? vscode.ProgressLocation.Window : vscode.ProgressLocation.Notification, title: 'CodeMap', cancellable: !preserve },
         (progress, token) => {
@@ -376,6 +381,11 @@ class CodeMapController {
         this.analyze({ preserve: true });
       }
     }
+  }
+
+  /** The workspace was trusted: the map on screen was made without git history, so it is made again with it. */
+  onTrustGranted() {
+    if (this.panel && this.target && this.settings.get('gitHistory', true) !== false) this.analyze({ preserve: !!this.doc });
   }
 
   /**
@@ -638,6 +648,7 @@ function activate(context) {
       controller.onFileChanged(oldUri.fsPath);
       controller.onFileChanged(newUri.fsPath);
     })),
+    ...(typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function' ? [vscode.workspace.onDidGrantWorkspaceTrust(() => controller.onTrustGranted())] : []),
     vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {
       // VS Code restarted with the map open: bring it back with the last graph, then refresh it.
       async deserializeWebviewPanel(panel) {

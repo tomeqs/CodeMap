@@ -110,13 +110,23 @@ public static class MarkdownReport
     {
         var score = report.Score;
         sb.AppendLine();
-        sb.AppendLine($"## Health: {score.Score}/100 ({score.Grade})");
-        sb.AppendLine();
-        sb.AppendLine("| Part | Penalty | Why |");
-        sb.AppendLine("|---|---|---|");
-        foreach (var part in score.Components)
+        if (score.Empty)
         {
-            sb.AppendLine($"| {part.Name} | −{part.Penalty.ToString("0.#", CultureInfo.InvariantCulture)} of {part.Weight.ToString("0", CultureInfo.InvariantCulture)} | {part.Explanation} |");
+            // No types, no grade: 100/100 (A) for an empty map reads as praise for code that is not there.
+            sb.AppendLine("## Health: nothing to score");
+            sb.AppendLine();
+            sb.AppendLine(score.Summary);
+        }
+        else
+        {
+            sb.AppendLine($"## Health: {score.Score}/100 ({score.Grade})");
+            sb.AppendLine();
+            sb.AppendLine("| Part | Penalty | Why |");
+            sb.AppendLine("|---|---|---|");
+            foreach (var part in score.Components)
+            {
+                sb.AppendLine($"| {part.Name} | −{part.Penalty.ToString("0.#", CultureInfo.InvariantCulture)} of {part.Weight.ToString("0", CultureInfo.InvariantCulture)} | {part.Explanation} |");
+            }
         }
 
         if (report.Findings.Count == 0) return;

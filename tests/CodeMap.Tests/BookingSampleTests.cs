@@ -26,10 +26,13 @@ public class BookingSampleTests
     private static GraphNode Node(string id) => Graph.Nodes.SingleOrDefault(n => n.Id == id) ?? throw new Xunit.Sdk.XunitException($"no node {id}");
 
     [NodeFact(typescript: true)]
-    public void One_map_of_both_languages_without_warnings()
+    public void One_map_of_both_languages_with_the_one_warning_the_sample_is_made_for()
     {
         Assert.Equal(new[] { "csharp", "typescript" }, Graph.Source.Languages!.Select(l => l.Id));
-        Assert.Empty(Graph.Analysis.Warnings);
+        // `~/` is an alias only vite.config.ts declares: the import cannot be followed, and the map says so.
+        Assert.Equal(
+            new[] { "1 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): client/apps/web/src/main.ts → ~/app.config." },
+            Graph.Analysis.Warnings);
         Assert.Equal(
             new[] { "project:Booking.Api", "project:Booking.Contracts", "project:Booking.Domain", "project:Booking.Infrastructure", "ts:project:@booking/bff", "ts:project:@booking/core", "ts:project:@booking/web" },
             Graph.Nodes.Where(n => n.Kind == NodeKinds.Project).Select(n => n.Id).Order(StringComparer.Ordinal));
@@ -224,7 +227,7 @@ public class BookingSampleTests
         var web = Analyze(Path.Combine(Booking, "client", "apps", "web", "src"));
         Assert.Equal("ts:project:@booking/web", Assert.Single(web.Nodes, n => n.Kind == NodeKinds.Project).Id);
         Assert.Contains(web.Nodes, n => n.Id == Web + "reservation-list.ts#ReservationList");
-        Assert.Empty(web.Analysis.Warnings);
+        Assert.Equal(new[] { "1 import(s) through a path alias could not be resolved (aliases no tsconfig.json declares, or missing files): main.ts → ~/app.config." }, web.Analysis.Warnings);
 
         var api = Analyze(Path.Combine(Booking, "server", "src", "Booking.Api"));
         Assert.Contains(api.Nodes, n => n.Id == "project:Booking.Api");

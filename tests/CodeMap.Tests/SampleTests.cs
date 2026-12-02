@@ -262,6 +262,7 @@ public class SampleTests
         Assert.Contains(graph.Nodes, n => n.Id == "ts:@shop/domain:src/orders/order.ts#Order");
         Assert.Contains(graph.Nodes, n => n.Id == "T:Booking.Domain.Reservations.Reservation");
         Assert.Contains(graph.Nodes, n => n.Id == "ts:@booking/core:src/http-client.ts#HttpClient");
-        Assert.Empty(graph.Analysis.Warnings);
+        // The one warning is the Booking sample's own: an alias only its vite.config.ts declares.
+        Assert.StartsWith("1 import(s) through a path alias could not be resolved", Assert.Single(graph.Analysis.Warnings));
     }
 }
