@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **The dependencies of one element, as a tree.** *Dependencies ↓* and *Impact ↑* in the details panel now also list everything the selected element depends on (or everything that depends on it), transitively: a tree over the whole map at the map's level, with the relationship kinds enabled in Filters and their weights. Each element appears once, under the one it was first reached from.
+  - **Show only these** keeps the element and its tree on the map, in the Galaxy, Auto, City, Layers and Matrix views; *Show all* in the bar above the map brings the rest back.
+  - **Copy as Markdown** gives an indented list with namespaces, relationships and `file:line`; **Save as JSON** writes the tree and every link between its elements (format `codemap-dependencies`, described in the viewer's documentation).
+- **Hide elements to clean up the map.** *Hide* in the details panel, or `H`, takes the selected element off the map with its links; hiding a method also removes its calls from its type's links. *Filters › Hidden* shows them again, and search still finds them. What is hidden, projects included, is remembered for each map.
+- **Panels can be made wider or narrower.** Drag the inner edge of the filters panel or the details panel (or use the arrow keys on it); a double-click gives the default width back. The widths are remembered.
+- **Changing a filter keeps the filter list where it was.** Ticking a project or a relationship kind sent the list back to the top; now it stays, and the box keeps the keyboard focus. The details panel keeps its place too when the same element is shown again.
+
 ## 0.6.1
 
 - **Security: mapping a folder could run a program named by the folder's own git configuration.** Found by reviewing 0.6.0. CodeMap reads git history by running git in the analyzed folder, and git obeys that folder's `.git/config`; a setting there could make git start a program. A repository prepared by someone else (an unpacked archive, for instance) could so run its author's code when it was mapped.

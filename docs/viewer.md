@@ -54,14 +54,87 @@ browser, the editor integrations, the GPU and the AR glasses mode.
 * **Details panel:** signature, XML documentation, metrics, tags, an *Open in VS Code* link, outgoing and incoming
   relationships grouped by kind, list of members.
 * **Neighbours / Dependencies ↓ / Impact ↑ / Path to…** (or Shift+click on a second element).
+* **The dependencies of one element:** *Dependencies ↓* and *Impact ↑* also list, in the details panel, everything the
+  element depends on (or everything that depends on it), transitively, as a tree. See
+  [The dependencies of one element](#the-dependencies-of-one-element) below.
+* **Hiding elements:** *Hide* in the details panel, or `H`, takes the selected element off the map with its links (a
+  project: its box in *Projects* is unticked). Links are removed at every depth: hiding a method also removes its calls
+  from its type's links.
+  * *Filters › Hidden (N)* lists what is hidden, to show it again one by one or all at once. The HUD says how many
+    elements are hidden.
+  * Search still finds hidden elements, marked *hidden*; choosing one shows it again, as does a click on it in the
+    details panel's relationship lists, where hidden elements stay listed, faint.
+  * What is hidden, projects included, is remembered for each map (by the path of what was analyzed): in the browser's
+    storage, and by the extension in VS Code and Cursor. An element missing from a newer analysis stays hidden and
+    comes back hidden.
+* **Panel widths:** drag the inner edge of the filters panel or the details panel (or focus it and use the arrow keys,
+  `Home` and `End`); a double-click gives the default width back. The widths are remembered for every map. On narrow
+  screens the panels are full width.
+* **Changing a filter** keeps the filter list where it was, and the details panel keeps its place when the same element
+  is shown again.
 * **Insights tab:** entry points (controllers, handlers, routes, background services, `Main`), DI problems, upward
   dependencies, hidden coupling from git, cycles, hotspots, most complex types, most used types, possible dead code.
   A click takes you to the right view.
 * **DI lifetime colour** in every view (namespaces and projects get the dominant lifetime of their types), and
   *Dependency injection* and *Changes together with* sections in the details panel.
-* **Filters:** relationship kinds, projects, tests, external types, minimum link strength.
-* **Keys:** `/` search, `1`–`4` level, `Z` semantic zoom, `G` / `C` / `L` / `D` / `E` / `M` view, `F` fit, `Esc` back.
+* **Filters:** relationship kinds, projects, tests, external types, minimum link strength, hidden elements.
+* **Keys:** `/` search, `1`–`4` level, `Z` semantic zoom, `G` / `C` / `L` / `D` / `E` / `M` view, `F` fit, `H` hide,
+  `Esc` back.
 * **Without data:** drop any `*.codemap.json` file on the viewer, or use the `?data=url.json` parameter.
+
+### The dependencies of one element
+
+Select an element and press *Dependencies ↓* (what it depends on) or *Impact ↑* (what depends on it, so what a change
+to it can break). The details panel shows a tree:
+
+* **What is counted.**
+  * The map's level (types in the City, in *Auto* and in the DI view). A finer element is taken as its container at
+    that level (a method: its type), a coarser one as its contents (a namespace: its types).
+  * The relationship kinds enabled in *Filters* (change coupling aside: it is not a dependency) and the minimum
+    strength.
+  * What the map shows: tests and external code only when they are included, nothing hidden; the walk does not go
+    through a hidden element.
+  * The whole map, also when you have drilled into a project or namespace.
+* **The tree.** Each element appears once, at its shortest distance, under the element it was first reached from, with
+  the relationship kinds and their weight. A summary line says how many elements there are, in how many projects and
+  how many steps away. The first step is open and deeper steps are folded. At most 500 rows are drawn per step; the
+  exports always hold everything. A click on a row shows that element on the map.
+* **Show only these.** The map keeps the element and what the tree holds (Galaxy, Auto, City, Layers, Matrix). The bar
+  above the map says so and has *Show all*. Changing the level or the filters works the tree out again; it is not
+  remembered after a reload.
+* **Copy as Markdown.** An indented list: name, namespace (or folder), relationship and weight, `file:line`, under a
+  heading that names the map, the level and the relationships. In VS Code it goes through the extension; where the
+  clipboard is refused, the text is shown selected to copy by hand.
+* **Save as JSON.** A save dialog in VS Code, a download in the browser (not inside an embedded preview, where
+  downloads are blocked). The format, `codemap-dependencies` version 1:
+
+```jsonc
+{
+  "format": "codemap-dependencies",
+  "version": 1,
+  "map": { "name": "Shop", "path": "/src/Shop.sln" },
+  "root": { "id": "T:Shop.Application.Orders.PlaceOrderHandler", "name": "PlaceOrderHandler", "fullName": "…", "kind": "class", "level": "type" },
+  "direction": "dependencies",             // or "dependents" (Impact ↑)
+  "level": "type",                         // the level it was counted at
+  "relationships": ["calls", "holds", "implements", "inherits", "injects", "instantiates"],
+  "minWeight": 1,
+  "start": ["T:Shop.Application.Orders.PlaceOrderHandler"],   // the element at that level (or its contents)
+  "elements": [
+    { "id": "T:Shop.Application.Orders.PlaceOrderHandler", "name": "PlaceOrderHandler", "kind": "class", "level": "type",
+      "depth": 0, "via": null, "project": "Shop.Application", "location": { "file": "src/…/PlaceOrderHandler.cs", "line": 12 } },
+    { "id": "T:Shop.Domain.Orders.Order", "name": "Order", "kind": "class", "level": "type",
+      "depth": 1, "via": "T:Shop.Application.Orders.PlaceOrderHandler",   // the element it was first reached from
+      "kinds": { "calls": 3, "instantiates": 1 }, "weight": 4,            // the relationship with "via"
+      "project": "Shop.Domain", "location": { "file": "src/…/Order.cs", "line": 8 } }
+  ],
+  "links": [                                // every link between the elements, in the direction of the dependency
+    { "source": "T:Shop.Application.Orders.PlaceOrderHandler", "target": "T:Shop.Domain.Orders.Order", "weight": 4, "kinds": { "calls": 3, "instantiates": 1 } }
+  ]
+}
+```
+
+For *Impact ↑* the relationship of an element is the one it has with the element above it in the tree (it uses
+it); links keep the direction of the dependency.
 
 ## The app in the browser
 
