@@ -600,6 +600,97 @@ try {
       }
     });
 
+    await test('hiding: H takes a type and its links off the map, Hidden lists and remembers it, search and Show all bring it back', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'));
+      try {
+        await settled(p, 60000);
+        const shown = () => p.evaluate(() => {
+          const app = window.codemap;
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          return {
+            units: app.view.units.map((u) => u.id),
+            links: app.view.links.map((l) => [end(l.source), end(l.target)]),
+            hidden: [...app.state.hidden],
+            hud: document.getElementById('hud').textContent,
+            list: [...document.querySelectorAll('#tab-filters .hidden-list .name')].map((a) => a.textContent),
+          };
+        });
+        const before = await shown();
+        const type = await p.evaluate(() => {
+          const app = window.codemap;
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const degree = (id) => app.view.links.filter((l) => end(l.source) === id || end(l.target) === id).length;
+          const unit = [...app.view.units].filter((u) => u.node.level === 'type').sort((a, b) => degree(b.id) - degree(a.id))[0];
+          app.select(unit.id);
+          return { id: unit.id, name: unit.node.name, links: degree(unit.id) };
+        });
+        assert.ok(type.links > 0);
+        await p.keyboard.press('h');
+        await p.waitForFunction((id) => window.codemap.state.hidden.has(id), type.id);
+        const hidden = await shown();
+        assert.equal(hidden.units.length, before.units.length - 1);
+        assert.ok(!hidden.units.includes(type.id), 'the type is off the map');
+        assert.equal(hidden.links.filter(([s, t]) => s === type.id || t === type.id).length, 0, 'and so are its links');
+        assert.equal(hidden.links.length, before.links.length - type.links);
+        assert.match(hidden.hud, /· 1 hidden/);
+        assert.deepEqual(hidden.list, [type.name]);
+        assert.equal(await p.evaluate(() => window.codemap.selection), null, 'the hidden type is not selected any more');
+
+        await p.reload();
+        await settled(p, 60000);
+        assert.deepEqual((await shown()).hidden, [type.id], 'remembered for this map');
+        assert.deepEqual((await shown()).list, [type.name]);
+
+        // search finds it, marked, and shows it again
+        await p.fill('#search', type.name);
+        await p.waitForSelector('#search-results .item');
+        assert.match(await p.textContent('#search-results .item.active'), /hidden/);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction((id) => window.codemap.selection?.nodeId === id, type.id);
+        const back = await shown();
+        assert.deepEqual(back.hidden, []);
+        assert.ok(back.units.includes(type.id));
+        assert.equal(back.links.length, before.links.length);
+        assert.equal(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('codemap.hidden:')).length), 0, 'nothing hidden: nothing remembered');
+
+        // the details' Hide button, then Filters › Hidden › show all
+        await p.click('#right .btns button:text-is("Hide")');
+        await p.waitForFunction((id) => window.codemap.state.hidden.has(id), type.id);
+        await p.click('#tab-filters .hidden-list h3 button:text-is("show all")');
+        await p.waitForFunction(() => window.codemap.state.hidden.size === 0);
+        assert.equal((await shown()).units.length, before.units.length);
+        assert.equal(await p.locator('#tab-filters .hidden-list').count(), 0);
+
+        // a hidden method takes its calls off its type's links
+        const method = await p.evaluate(() => {
+          const app = window.codemap;
+          const model = app.model;
+          app.setState({ edgeKinds: new Set([...app.state.edgeKinds, 'calls']) });
+          const calls = new Map();
+          for (const e of model.edges) {
+            const s = model.get(e.source);
+            const t = model.get(e.target);
+            if (e.kind !== 'calls' || s?.level !== 'member' || !s.typeNode || !t?.typeNode || s.typeNode === t.typeNode || t.typeNode.external) continue;
+            const key = `${s.id}\u0000${t.typeNode.id}`;
+            calls.set(key, (calls.get(key) ?? 0) + (e.weight ?? 1));
+          }
+          const [key, weight] = [...calls].sort((a, b) => b[1] - a[1])[0];
+          const [id, target] = key.split('\u0000');
+          const source = model.get(id).typeNode.id;
+          const link = () => app.view.links.find((l) => (l.source.id ?? l.source) === source && (l.target.id ?? l.target) === target);
+          const before = link().kinds.calls;
+          app.hide(id);
+          return { before, after: link()?.kinds.calls ?? 0, weight, typeShown: app.view.byId.has(source) };
+        });
+        assert.equal(method.typeShown, true, 'the type stays');
+        assert.equal(method.after, method.before - method.weight, `the method's calls are gone from the type's link: ${JSON.stringify(method)}`);
+        await p.evaluate(() => window.codemap.unhide());
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
     await test('the worker and the main thread compute the same layout', async () => {
       const result = await page.evaluate(async () => {
         const app = window.codemap;

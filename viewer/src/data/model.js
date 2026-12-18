@@ -273,8 +273,41 @@ export class CodeModel {
   }
 
   /**
+   * What the user hid (`hidden`: node ids): 1 for each hidden node and everything inside it, null when nothing is.
+   * Made once per set (the state gets a new set on every change). Ids that are not in this graph are left out.
+   */
+  hiddenMask(hidden) {
+    if (!hidden?.size) return null;
+    if (this._hidden?.set === hidden) return this._hidden.mask;
+    const n = this.nodes.length;
+    if (!this._byEnter) {
+      // Nodes in depth-first order: what is inside a node follows it, up to its exit number.
+      this._byEnter = Int32Array.from(this.nodes.keys()).sort((a, b) => this.enter[a] - this.enter[b]);
+      this._enterPos = new Int32Array(n);
+      this._byEnter.forEach((idx, p) => (this._enterPos[idx] = p));
+    }
+
+    const mask = new Uint8Array(n);
+    for (const id of hidden) {
+      const node = this.byId.get(id);
+      if (!node || mask[node.idx]) continue;
+      const end = this.exit[node.idx];
+      mask[node.idx] = 1;
+      for (let p = this._enterPos[node.idx] + 1; p < n && this.enter[this._byEnter[p]] < end; p++) mask[this._byEnter[p]] = 1;
+    }
+
+    this._hidden = { set: hidden, mask };
+    return mask;
+  }
+
+  /** The hidden ids that are in this graph (a type removed for a moment stays hidden, but is not counted). */
+  hiddenPresent(hidden) {
+    return [...(hidden ?? [])].filter((id) => this.byId.has(id));
+  }
+
+  /**
    * Nodes visible at the requested level after filters.
-   * state: { level, scope, hiddenProjects:Set, showExternal, showTests, focusIds?:Set }
+   * state: { level, scope, hiddenProjects:Set, hidden:Set, showExternal, showTests }
    */
   units(state) {
     const result = [];
@@ -289,6 +322,7 @@ export class CodeModel {
   }
 
   isUnitCandidate(node, state) {
+    if (state.hidden?.size && this.hiddenMask(state.hidden)[node.idx]) return false;
     const level = state.level;
     if (node.kind === 'package') return level === 'project' && state.showExternal && this.hasPackages;
     if (node.kind === 'assembly') return false;
@@ -313,6 +347,8 @@ export class CodeModel {
     const kinds = state.edgeKinds;
     const ghostState = ghosts ? { ...state, scope: null } : null;
     const n = this.nodes.length;
+    // A link with a hidden end is gone, at any depth: a hidden method takes its calls off the type's links.
+    const hidden = this.hiddenMask(state.hidden);
 
     for (let k = 0; k < this.edges.length; k++) {
       const e = this.edges[k];
@@ -320,6 +356,7 @@ export class CodeModel {
       const si = this.edgeSource[k];
       const ti = this.edgeTarget[k];
       if (si < 0 || ti < 0) continue;
+      if (hidden && (hidden[si] || hidden[ti])) continue;
       const s = this.nodes[si];
       const t = this.nodes[ti];
       let su = isUnit[s.anc[li].idx] ? s.anc[li] : null;
@@ -370,12 +407,14 @@ export class CodeModel {
 
     const links = new Map();
     const kinds = state.edgeKinds;
+    const hidden = this.hiddenMask(state.hidden);
     for (let k = 0; k < this.edges.length; k++) {
       const e = this.edges[k];
       if (!kinds.has(e.kind)) continue;
       const si = this.edgeSource[k];
       const ti = this.edgeTarget[k];
       if (si < 0 || ti < 0) continue;
+      if (hidden && (hidden[si] || hidden[ti])) continue;
       const s = this.nodes[si];
       const t = this.nodes[ti];
       const su = resolve(s);
@@ -602,10 +641,12 @@ export class MixedLinks {
     const byType = model.edgesByType();
     const seen = new Set();
     const kinds = state.edgeKinds;
+    const hidden = model.hiddenMask(state.hidden);
+    const gone = (k) => hidden && (hidden[model.edgeSource[k]] || hidden[model.edgeTarget[k]]);
     for (const k of this.upper) {
       seen.add(k);
       const e = model.edges[k];
-      if (!kinds.has(e.kind)) continue;
+      if (!kinds.has(e.kind) || gone(k)) continue;
       const su = resolve(model.nodes[model.edgeSource[k]]);
       const tu = resolve(model.nodes[model.edgeTarget[k]]);
       if (su && tu && su !== tu) addLink(links, su.idx * n + tu.idx, su.id, tu.id, e);
@@ -617,7 +658,7 @@ export class MixedLinks {
         if (seen.has(k)) continue;
         seen.add(k);
         const e = model.edges[k];
-        if (!kinds.has(e.kind)) continue;
+        if (!kinds.has(e.kind) || gone(k)) continue;
         const su = resolve(model.nodes[model.edgeSource[k]]);
         const tu = resolve(model.nodes[model.edgeTarget[k]]);
         if (su && tu && su !== tu) addLink(links, su.idx * n + tu.idx, su.id, tu.id, e);

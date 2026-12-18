@@ -270,6 +270,9 @@ input[type='range'] { width: 120px; accent-color: var(--accent); }
 .check .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .check .count { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .check .hint { color: var(--faint); font-size: 11px; }
+.hidden-list .check a.name { color: var(--text); text-decoration: none; }
+.hidden-list .check a.name:hover { text-decoration: underline; }
+.hidden-list .check button { padding: 0 6px; font-size: 10px; }
 
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 4px; }
 .toggle-row span { color: var(--muted); }
@@ -322,6 +325,8 @@ input[type='range'] { width: 120px; accent-color: var(--accent); }
 .rel-group summary .swatch { width: 8px; height: 8px; border-radius: 2px; }
 .rel-group summary .count { margin-left: auto; color: var(--faint); }
 .rel-item { display: flex; gap: 6px; padding: 3px 6px 3px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.rel-item.is-hidden { opacity: 0.5; }
+.rel-item .chip { font-size: 9px; padding: 0 5px; }
 .rel-item:hover { background: rgba(110, 168, 255, 0.12); }
 .rel-item .w { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
 .rel-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

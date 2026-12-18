@@ -144,6 +144,7 @@ export class DetailsPanel {
       buttons.push(h('button', { class: 'small', onClick: () => app.drill(node.id) }, `Show ${words.member[1].toLowerCase()} ⤵`));
     }
 
+    if (!app.isHidden(node)) buttons.push(h('button', { class: 'small', title: 'Take it off the map with its links (H) · Filters › Hidden shows it again', onClick: () => app.hide(node.id) }, 'Hide'));
     if (buttons.length) body.append(h('div', { class: 'btns' }, buttons));
     if (app.statusLine) body.append(h('div', { class: 'small muted' }, app.statusLine));
 
@@ -273,9 +274,12 @@ export class DetailsPanel {
     );
     for (const entry of entries.slice(0, 60)) {
       const n = entry.node;
+      // Hidden ones stay listed (it is the code's relationship), faint: a click shows them again.
+      const hidden = this.app.isHidden(n);
       details.append(
-        h('div', { class: 'rel-item', title: n.fullName ?? n.name, onClick: () => this.app.reveal(n.id) },
+        h('div', { class: hidden ? 'rel-item is-hidden' : 'rel-item', title: n.fullName ?? n.name, onClick: () => this.app.reveal(n.id) },
           h('span', { class: 'name' }, shortName(n)),
+          hidden ? h('span', { class: 'chip' }, 'hidden') : null,
           entry.weight !== '' ? h('span', { class: 'w' }, entry.weight) : null,
         ),
       );
