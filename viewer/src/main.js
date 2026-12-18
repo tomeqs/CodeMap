@@ -419,8 +419,12 @@ class App {
     s.focusIds = null;
     this.focusTree = null;
     if (s.focus && FOCUS_VIEWS.has(s.view)) {
-      this.focusTree = dependencyTree(model, s.focus.root, s, s.focus.direction);
-      s.focusIds = new Set(this.focusTree?.items.map((i) => i.id));
+      const tree = dependencyTree(model, s.focus.root, s, s.focus.direction);
+      // Its element hidden (or filtered out): the whole map again, not an empty one.
+      if (tree?.start.length) {
+        this.focusTree = tree;
+        s.focusIds = new Set(tree.items.map((i) => i.id));
+      } else s.focus = null;
     }
 
     document.querySelectorAll('#level-toggle button').forEach((b) => b.classList.toggle('active', semantic ? b.dataset.level === 'auto' : b.dataset.level === s.level));

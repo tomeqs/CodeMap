@@ -583,16 +583,16 @@ try {
           const el = document.querySelector('#right .body');
           el.querySelector('details.rel-group[open]')?.removeAttribute('open');
           el.scrollTop = Math.min(160, el.scrollHeight - el.clientHeight);
-          return { top: el.scrollTop, open: [...el.querySelectorAll('details')].map((d) => d.open) };
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details.rel-group')].map((d) => d.open) };
         });
         assert.ok(body.top > 0, 'the details scroll');
         await p.click('#right .btns button:has-text("Dependencies")');
         await p.waitForFunction(() => window.codemap.selection?.mode === 'dependencies');
         const again = await p.evaluate(() => {
           const el = document.querySelector('#right .body');
-          return { top: el.scrollTop, open: [...el.querySelectorAll('details')].map((d) => d.open) };
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details.rel-group')].map((d) => d.open) };
         });
-        assert.deepEqual(again, body, 'the details stayed where they were');
+        assert.deepEqual(again, body, 'the details stayed where they were (the dependency tree is added above the groups)');
         await p.evaluate((first) => window.codemap.select(window.codemap.view.units.find((u) => u.id !== first).id), id);
         assert.equal(await p.evaluate(() => document.querySelector('#right .body').scrollTop), 0, 'another element starts at its top');
         assert.deepEqual(errs, []);
@@ -776,6 +776,13 @@ try {
         await p.click('#breadcrumb .show-all');
         assert.equal(await p.evaluate(() => window.codemap.view.units.length), all);
         assert.equal(await p.evaluate(() => window.codemap.state.focus), null);
+        // its element hidden: the whole map, not an empty one
+        await p.evaluate((id) => (window.codemap.showOnly(id, 'dependencies'), window.codemap.hide(id)), root.id);
+        assert.equal(await p.evaluate(() => window.codemap.state.focus), null);
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), all - 1);
+        await p.evaluate((id) => window.codemap.reveal(id), root.id);
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForSelector('#right .deps .dep-list');
 
         // a hidden element is not in the tree, and the walk does not go through it
         const step = json.elements.find((e) => e.depth === 1);
