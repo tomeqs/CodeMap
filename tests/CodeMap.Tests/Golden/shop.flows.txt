@@ -53,7 +53,6 @@ sequenceDiagram
     activate P1
     P1->>P2: GetAsync() [ICustomerDirectory]
     P1-)P3: new Order
-    P1->>P3: Order()
     activate P3
     P3->>P4: AggregateRoot()
     activate P4
@@ -66,7 +65,6 @@ sequenceDiagram
     activate P3
     P3->>P7: Increase()
     P3-)P7: new OrderLine
-    P3->>P7: OrderLine()
     deactivate P3
     P1->>P8: Calculate()
     activate P8
@@ -116,7 +114,6 @@ sequenceDiagram
     Note over P0: HandleAsync()
     P0->>P1: GetAsync() [ICustomerDirectory]
     P0-)P2: new Order
-    P0->>P2: Order()
     activate P2
     P2->>P3: AggregateRoot()
     activate P3
@@ -129,7 +126,6 @@ sequenceDiagram
     activate P2
     P2->>P6: Increase()
     P2-)P6: new OrderLine
-    P2->>P6: OrderLine()
     deactivate P2
     P0->>P7: Calculate()
     activate P7
@@ -162,11 +158,6 @@ sequenceDiagram
     autonumber
     participant P0 as Program
     participant P1 as ServiceCollectionExtensions
-    participant P2 as CategoryDiscount
     Note over P0: Main (top-level statements)()
     P0->>P1: AddShop()
-    activate P1
-    P1-)P2: new CategoryDiscount
-    P1->>P2: CategoryDiscount()
-    deactivate P1
 

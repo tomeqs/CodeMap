@@ -39,7 +39,6 @@ sequenceDiagram
     P0->>P1: Book()
     activate P1
     P1-)P2: new Reservation
-    P1->>P2: Reservation()
     P1->>P3: New()
     P1-)P4: new ReservationValidator
     P1->>P4: Validate()
