@@ -81,7 +81,7 @@
       "category": "spaghetti",
       "severity": "warning",
       "title": "Cycle between 2 namespaces",
-      "message": "Shop.Domain.Customers, Shop.Domain.Orders depend on each other in a circle. Cutting 1 dependency (3 of its 10 references) breaks it: Shop.Domain.Orders → Shop.Domain.Customers.",
+      "message": "Shop.Domain.Customers, Shop.Domain.Orders depend on each other in a circle. Cutting 1 dependency (3 of its 9 references) breaks it: Shop.Domain.Orders → Shop.Domain.Customers.",
       "nodes": [
         "namespace:Shop.Domain/Shop.Domain.Orders",
         "namespace:Shop.Domain/Shop.Domain.Customers"
@@ -110,7 +110,7 @@
         "size": 2,
         "cutDependencies": 1,
         "cutWeight": 3,
-        "totalWeight": 10
+        "totalWeight": 9
       },
       "facts": [
         "Shop.Domain.Orders → Shop.Domain.Customers: 3 references (calls ×1, holds ×1, injects ×1), e.g. src/Shop.Domain/Orders/Order.cs:16"
@@ -320,9 +320,9 @@
       {
         "name": "layers",
         "weight": 20,
-        "value": 0.083,
-        "penalty": 1.7,
-        "explanation": "2% of the dependency weight between namespaces points up (6 of 288 references)."
+        "value": 0.082,
+        "penalty": 1.6,
+        "explanation": "2% of the dependency weight between namespaces points up (6 of 293 references)."
       },
       {
         "name": "coupling",

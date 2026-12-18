@@ -231,8 +231,7 @@ public static class ProjectLoader
             Sdk = sdk,
             IsSdkStyle = sdk != null,
             AssemblyName = Substitute(Prop("AssemblyName"), name) ?? name,
-            TargetFramework = Prop("TargetFramework") ?? Prop("TargetFrameworks")?.Split(';', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-                              ?? Prop("TargetFrameworkVersion"),
+            TargetFramework = Prop("TargetFramework") ?? MsBuildEvaluation.NewestTargetFramework(Prop("TargetFrameworks")) ?? Prop("TargetFrameworkVersion"),
             OutputType = Prop("OutputType") ?? (IsAppSdk(sdk) ? "Exe" : "Library"),
             ImplicitUsings = Flag("ImplicitUsings"),
             AllowUnsafe = Flag("AllowUnsafeBlocks"),

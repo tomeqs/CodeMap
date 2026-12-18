@@ -1,5 +1,5 @@
-## T:Shop.Api.Controllers.OrdersController (controller, reach 39): M:Shop.Api.Controllers.OrdersController.Get(System.Guid,System.Threading.CancellationToken), M:Shop.Api.Controllers.OrdersController.History(System.Guid,System.Threading.CancellationToken), M:Shop.Api.Controllers.OrdersController.Place(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)
-methods 39, types 23, depth 3, truncated false
+## T:Shop.Api.Controllers.OrdersController (controller, reach 45): M:Shop.Api.Controllers.OrdersController.Get(System.Guid,System.Threading.CancellationToken), M:Shop.Api.Controllers.OrdersController.History(System.Guid,System.Threading.CancellationToken), M:Shop.Api.Controllers.OrdersController.Place(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)
+methods 45, types 26, depth 4, truncated false
 sequenceDiagram
     autonumber
     participant P0 as OrdersController
@@ -36,106 +36,137 @@ sequenceDiagram
     participant P1 as PlaceOrderHandler
     participant P2 as InMemoryCatalog
     participant P3 as Order
-    participant P4 as OrderLine
-    participant P5 as PricingCalculator
-    participant P6 as BulkDiscount
-    participant P7 as CategoryDiscount
-    participant P8 as LoyaltyDiscount
-    participant P9 as AggregateRoot
-    participant P10 as InMemoryOrderRepository
-    participant P11 as FakePaymentGateway
-    participant P12 as InProcessEventBus
+    participant P4 as AggregateRoot
+    participant P5 as Entity
+    participant P6 as Customer
+    participant P7 as OrderLine
+    participant P8 as PricingCalculator
+    participant P9 as BulkDiscount
+    participant P10 as CategoryDiscount
+    participant P11 as LoyaltyDiscount
+    participant P12 as Money
+    participant P13 as InMemoryOrderRepository
+    participant P14 as FakePaymentGateway
+    participant P15 as InProcessEventBus
     Note over P0: Place()
     P0->>P1: HandleAsync() [ICommandHandler#60;TCommand, TResult#62;]
     activate P1
     P1->>P2: GetAsync() [ICustomerDirectory]
     P1-)P3: new Order
+    P1->>P3: Order()
+    activate P3
+    P3->>P4: AggregateRoot()
+    activate P4
+    P4->>P5: Entity()
+    deactivate P4
+    P3->>P6: Attach()
+    deactivate P3
     P1->>P2: GetAsync() [ICatalog]
     P1->>P3: AddLine()
     activate P3
-    P3->>P4: Increase()
-    P3-)P4: new OrderLine
+    P3->>P7: Increase()
+    P3-)P7: new OrderLine
+    P3->>P7: OrderLine()
     deactivate P3
-    P1->>P5: Calculate()
-    activate P5
+    P1->>P8: Calculate()
+    activate P8
     loop each DiscountPolicy
-        P5->>P6: AppliesTo() [DiscountPolicy]
-        P5->>P7: AppliesTo() [DiscountPolicy]
-        P5->>P8: AppliesTo() [DiscountPolicy]
+        P8->>P9: AppliesTo() [DiscountPolicy]
+        P8->>P10: AppliesTo() [DiscountPolicy]
+        P8->>P11: AppliesTo() [DiscountPolicy]
     end
     loop each DiscountPolicy
-        P5->>P6: DiscountFor() [DiscountPolicy]
-        P5->>P7: DiscountFor() [DiscountPolicy]
-        P5->>P8: DiscountFor() [DiscountPolicy]
+        P8->>P9: DiscountFor() [DiscountPolicy]
+        P8->>P10: DiscountFor() [DiscountPolicy]
+        P8->>P11: DiscountFor() [DiscountPolicy]
     end
-    P5->>P5: IsBlackFriday()
-    deactivate P5
+    P8->>P8: IsBlackFriday()
+    P8->>P12: operator *()
+    deactivate P8
     P1->>P3: Place()
     activate P3
-    P3->>P9: Raise()
+    P3->>P4: Raise()
     deactivate P3
-    P1->>P10: AddAsync() [IOrderRepository]
-    P1->>P11: ChargeAsync() [IPaymentGateway]
+    P1->>P13: AddAsync() [IOrderRepository]
+    P1->>P14: ChargeAsync() [IPaymentGateway]
     P1->>P3: MarkPaid()
-    P1->>P12: PublishAsync() [IEventBus]
-    P1->>P9: ClearEvents()
+    P1->>P15: PublishAsync() [IEventBus]
+    P1->>P4: ClearEvents()
     deactivate P1
 
-## T:Shop.Application.Orders.PlaceOrderHandler (handler, reach 27): M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)
-methods 27, types 18, depth 2, truncated false
+## T:Shop.Application.Orders.PlaceOrderHandler (handler, reach 33): M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)
+methods 33, types 21, depth 3, truncated false
 sequenceDiagram
     autonumber
     participant P0 as PlaceOrderHandler
     participant P1 as InMemoryCatalog
     participant P2 as Order
-    participant P3 as OrderLine
-    participant P4 as PricingCalculator
-    participant P5 as BulkDiscount
-    participant P6 as CategoryDiscount
-    participant P7 as LoyaltyDiscount
-    participant P8 as AggregateRoot
-    participant P9 as InMemoryOrderRepository
-    participant P10 as FakePaymentGateway
-    participant P11 as InProcessEventBus
+    participant P3 as AggregateRoot
+    participant P4 as Entity
+    participant P5 as Customer
+    participant P6 as OrderLine
+    participant P7 as PricingCalculator
+    participant P8 as BulkDiscount
+    participant P9 as CategoryDiscount
+    participant P10 as LoyaltyDiscount
+    participant P11 as Money
+    participant P12 as InMemoryOrderRepository
+    participant P13 as FakePaymentGateway
+    participant P14 as InProcessEventBus
     Note over P0: HandleAsync()
     P0->>P1: GetAsync() [ICustomerDirectory]
     P0-)P2: new Order
+    P0->>P2: Order()
+    activate P2
+    P2->>P3: AggregateRoot()
+    activate P3
+    P3->>P4: Entity()
+    deactivate P3
+    P2->>P5: Attach()
+    deactivate P2
     P0->>P1: GetAsync() [ICatalog]
     P0->>P2: AddLine()
     activate P2
-    P2->>P3: Increase()
-    P2-)P3: new OrderLine
+    P2->>P6: Increase()
+    P2-)P6: new OrderLine
+    P2->>P6: OrderLine()
     deactivate P2
-    P0->>P4: Calculate()
-    activate P4
+    P0->>P7: Calculate()
+    activate P7
     loop each DiscountPolicy
-        P4->>P5: AppliesTo() [DiscountPolicy]
-        P4->>P6: AppliesTo() [DiscountPolicy]
-        P4->>P7: AppliesTo() [DiscountPolicy]
+        P7->>P8: AppliesTo() [DiscountPolicy]
+        P7->>P9: AppliesTo() [DiscountPolicy]
+        P7->>P10: AppliesTo() [DiscountPolicy]
     end
     loop each DiscountPolicy
-        P4->>P5: DiscountFor() [DiscountPolicy]
-        P4->>P6: DiscountFor() [DiscountPolicy]
-        P4->>P7: DiscountFor() [DiscountPolicy]
+        P7->>P8: DiscountFor() [DiscountPolicy]
+        P7->>P9: DiscountFor() [DiscountPolicy]
+        P7->>P10: DiscountFor() [DiscountPolicy]
     end
-    P4->>P4: IsBlackFriday()
-    deactivate P4
+    P7->>P7: IsBlackFriday()
+    P7->>P11: operator *()
+    deactivate P7
     P0->>P2: Place()
     activate P2
-    P2->>P8: Raise()
+    P2->>P3: Raise()
     deactivate P2
-    P0->>P9: AddAsync() [IOrderRepository]
-    P0->>P10: ChargeAsync() [IPaymentGateway]
+    P0->>P12: AddAsync() [IOrderRepository]
+    P0->>P13: ChargeAsync() [IPaymentGateway]
     P0->>P2: MarkPaid()
-    P0->>P11: PublishAsync() [IEventBus]
-    P0->>P8: ClearEvents()
+    P0->>P14: PublishAsync() [IEventBus]
+    P0->>P3: ClearEvents()
 
-## T:Program (entrypoint, reach 2): M:Program.{Main}$(System.String[])
-methods 2, types 2, depth 1, truncated false
+## T:Program (entrypoint, reach 3): M:Program.{Main}$(System.String[])
+methods 3, types 3, depth 2, truncated false
 sequenceDiagram
     autonumber
     participant P0 as Program
     participant P1 as ServiceCollectionExtensions
+    participant P2 as CategoryDiscount
     Note over P0: Main (top-level statements)()
     P0->>P1: AddShop()
+    activate P1
+    P1-)P2: new CategoryDiscount
+    P1->>P2: CategoryDiscount()
+    deactivate P1
 

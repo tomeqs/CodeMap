@@ -1,5 +1,5 @@
-## T:Booking.Api.Controllers.ReservationsController (controller, reach 24): M:Booking.Api.Controllers.ReservationsController.Cancel(System.Guid), M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest), M:Booking.Api.Controllers.ReservationsController.Get(System.Guid), M:Booking.Api.Controllers.ReservationsController.List
-methods 24, types 14, depth 3, truncated false
+## T:Booking.Api.Controllers.ReservationsController (controller, reach 25): M:Booking.Api.Controllers.ReservationsController.Cancel(System.Guid), M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest), M:Booking.Api.Controllers.ReservationsController.Get(System.Guid), M:Booking.Api.Controllers.ReservationsController.List
+methods 25, types 14, depth 3, truncated false
 sequenceDiagram
     autonumber
     participant P0 as ReservationsController
@@ -39,6 +39,7 @@ sequenceDiagram
     P0->>P1: Book()
     activate P1
     P1-)P2: new Reservation
+    P1->>P2: Reservation()
     P1->>P3: New()
     P1-)P4: new ReservationValidator
     P1->>P4: Validate()
