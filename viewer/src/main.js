@@ -24,6 +24,8 @@ import { GraphIndex } from './data/graph-index.js';
 import { checkWorker } from './layout/worker-layout.js';
 import { layoutKind } from './layout/engine.js';
 import { GlassesSession } from './xr/glasses.js';
+import { PanelSizes } from './ui/resize.js';
+import { prefs } from './data/prefs.js';
 
 const params = new URLSearchParams(location.search);
 /**
@@ -209,6 +211,12 @@ class App {
       switch (message.type) {
         case 'load':
           this.liveStatus = null;
+          // What the extension keeps for the map (panel widths, hidden elements): a webview's storage does not last.
+          if (message.remembered) {
+            prefs.receive(message.remembered);
+            this.panels.restore();
+          }
+
           this.load(message.doc, { preserve: !!message.preserve && !!this.model });
           if (message.watching !== undefined) this.hostWatching = !!message.watching;
           this.updateHud();
@@ -1044,6 +1052,7 @@ class App {
       if (file) this.loadFile(file);
     });
 
+    this.panels = new PanelSizes();
     const left = document.getElementById('left');
     const leftToggle = document.getElementById('left-toggle');
     const setCollapsed = (collapsed) => {

@@ -401,6 +401,54 @@ test('a graph that arrives before the map is ready keeps its place before what w
   }
 });
 
+test('the map remembers panel widths for every map and what is hidden per map, and nothing else', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ws-'));
+  const { controller, context, log, done } = withAnalyzer({ root });
+  try {
+    controller.createPanel(1);
+    const remember = (key, value) => controller.onMessage({ type: 'remember', key, value });
+    await remember('panels', { left: 420.4, right: 360 });
+    await remember('hidden:/src/Shop.sln', { nodes: ['T:Shop.Domain.Orders.Order'], projects: ['P:Shop.Tests'] });
+    await remember('hidden:/src/Other.sln', { nodes: ['T:Other.A'], projects: [] });
+
+    // what is not a panel width or a hidden list is not kept
+    await remember('codemap.target', '/etc');
+    await remember('renderer', 'webgl');
+    await remember('panels', { left: 'wide', right: 360 });
+    await remember('hidden:/src/Shop.sln', { nodes: [42] });
+    await remember('hidden:/src/Shop.sln', { nodes: Array.from({ length: 5001 }, (_, i) => `T:N${i}`) });
+    await remember(`hidden:${'x'.repeat(1025)}`, { nodes: ['T:A'] });
+    assert.equal(context.workspaceState.get('codemap.target'), undefined);
+    assert.deepEqual(context.globalState.get('codemap.panels'), { left: 420, right: 360 });
+    assert.deepEqual(Object.keys(context.workspaceState.get('codemap.hidden')).sort(), ['/src/Other.sln', '/src/Shop.sln']);
+
+    // every graph goes with it, also one that waited for the map
+    controller.send({ type: 'load', doc: { n: 1 } });
+    await controller.onMessage({ type: 'ready' });
+    controller.send({ type: 'load', doc: { n: 2 } });
+    const loads = log.posted.filter((m) => m.type === 'load');
+    assert.equal(loads.length, 2);
+    for (const load of loads) {
+      assert.deepEqual(load.remembered, {
+        panels: { left: 420, right: 360 },
+        'hidden:/src/Shop.sln': { nodes: ['T:Shop.Domain.Orders.Order'], projects: ['P:Shop.Tests'] },
+        'hidden:/src/Other.sln': { nodes: ['T:Other.A'], projects: [] },
+      });
+    }
+    assert.equal(controller.queue.length, 0);
+
+    // shown again: forgotten
+    await remember('hidden:/src/Other.sln', null);
+    await remember('panels', null);
+    controller.send({ type: 'load', doc: { n: 3 } });
+    assert.deepEqual(log.posted.at(-1).remembered, { panels: null, 'hidden:/src/Shop.sln': { nodes: ['T:Shop.Domain.Orders.Order'], projects: ['P:Shop.Tests'] } });
+    assert.equal(log.posted.some((m) => m.type !== 'load' && 'remembered' in m), false, 'only graphs carry it');
+  } finally {
+    done();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('live updates follow folders and renames, and a save during the first analysis', { timeout: 30000 }, async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-ws-')));
   const write = (file, text = '') => {

@@ -2,7 +2,7 @@ import { EDGE_KINDS, kindColor } from '../data/palette.js';
 import { METRICS } from '../data/model.js';
 import { LIFETIME_COLORS } from '../data/di.js';
 import { entryMethodsOf, flowIndex } from '../data/flow.js';
-import { clear, fmt, h, shortName } from './dom.js';
+import { fmt, h, shortName } from './dom.js';
 import { host } from '../data/host.js';
 
 const METRICS_BY_LEVEL = {
@@ -51,11 +51,17 @@ export class DetailsPanel {
     this.node = null;
   }
 
+  /** Empties the panel, all but its resize handle. */
+  empty() {
+    for (const child of [...this.el.children]) if (!child.classList.contains('resize-handle')) child.remove();
+    return this.el;
+  }
+
   show(node, unitLevel) {
     this.node = node;
     const app = this.app;
     const model = app.model;
-    clear(this.el).classList.remove('hidden');
+    this.empty().classList.remove('hidden');
 
     const color = kindColor(node.kind);
     this.el.append(

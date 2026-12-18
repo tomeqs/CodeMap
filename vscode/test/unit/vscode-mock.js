@@ -204,12 +204,14 @@ function installMock(vscode) {
 
 function fakeContext(extensionPath, storagePath) {
   const state = new Map();
+  const global = new Map();
   return {
     extensionPath,
     extensionUri: Uri.file(extensionPath),
     storageUri: storagePath ? Uri.file(storagePath) : undefined,
     subscriptions: [],
-    workspaceState: { get: (key) => state.get(key), update: async (key, value) => void state.set(key, value) },
+    workspaceState: { get: (key) => state.get(key), update: async (key, value) => void (value === undefined ? state.delete(key) : state.set(key, value)) },
+    globalState: { get: (key) => global.get(key), update: async (key, value) => void (value === undefined ? global.delete(key) : global.set(key, value)) },
   };
 }
 

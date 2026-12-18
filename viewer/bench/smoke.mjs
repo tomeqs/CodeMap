@@ -463,6 +463,70 @@ try {
       await page.waitForFunction(() => window.codemap.selection?.nodeId?.includes('AddLine'), null, { timeout: 10000 });
     });
 
+    await test('the panels are made wider by their edge, keep their width, and everything beside them follows', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'));
+      try {
+        await settled(p, 60000);
+        const left = (selector) => p.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().left), selector);
+        const width = (selector) => p.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().width), selector);
+        const drag = async (selector, dx) => {
+          const box = await p.locator(selector).boundingBox();
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          await p.mouse.move(x, y);
+          await p.mouse.down();
+          await p.mouse.move(x + dx / 2, y, { steps: 3 });
+          await p.mouse.move(x + dx, y, { steps: 3 });
+          await p.mouse.up();
+        };
+
+        assert.equal(await width('#left'), 300);
+        const toggle = await left('#left-toggle');
+        const legend = await left('#legend');
+        await drag('#left .resize-handle', 120);
+        assert.equal(await width('#left'), 420, 'the left panel follows the pointer');
+        assert.equal(await left('#left-toggle') - toggle, 120, 'the toggle stays beside the panel');
+        assert.equal(await left('#legend') - legend, 120, 'and so does the legend');
+
+        // the details panel grows to the left
+        await p.evaluate(() => window.codemap.select(window.codemap.view.units[0].id));
+        await p.waitForSelector('#right:not(.hidden) .resize-handle');
+        await drag('#right .resize-handle', -100);
+        assert.equal(await width('#right'), 460);
+        const hud = await p.evaluate(() => Math.round(innerWidth - document.getElementById('hud').getBoundingClientRect().right));
+        assert.equal(hud, 460 + 24, 'the HUD stays clear of the details panel (12 px beside it)');
+
+        await p.reload();
+        await settled(p, 60000);
+        assert.equal(await width('#left'), 420, 'the width is remembered');
+        assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('app')).getPropertyValue('--right-w').trim()), '460px');
+
+        // keys: the arrow points where the edge goes; Home and End are the narrowest and the widest
+        await p.dblclick('#left .resize-handle');
+        assert.equal(await width('#left'), 300, 'a double-click gives the default width back');
+        await p.focus('#left .resize-handle');
+        await p.keyboard.press('ArrowRight');
+        assert.equal(await width('#left'), 316);
+        await p.keyboard.press('Shift+ArrowLeft');
+        assert.equal(await width('#left'), 252);
+        await p.keyboard.press('Home');
+        assert.equal(await width('#left'), 220);
+        await p.keyboard.press('End');
+        assert.equal(await width('#left'), 576, 'at most 45% of a 1280 px window');
+        await drag('#left .resize-handle', 400);
+        assert.equal(await width('#left'), 576);
+        assert.equal(await p.evaluate(() => window.codemap.state.view), 'galaxy', 'the keys did not reach the map');
+
+        // a phone: full width panels, no handles
+        await p.setViewportSize({ width: 400, height: 800 });
+        assert.equal(await p.locator('#left .resize-handle').isVisible(), false);
+        assert.equal(await width('#left'), 400 - 24);
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
     await test('the worker and the main thread compute the same layout', async () => {
       const result = await page.evaluate(async () => {
         const app = window.codemap;

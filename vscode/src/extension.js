@@ -38,6 +38,12 @@ const SWIFT_SOURCES = '**/*.swift';
 const XCODE_PROJECTS = '**/*.xcodeproj/project.pbxproj';
 const XCODE_WORKSPACES = '**/*.xcworkspace/contents.xcworkspacedata';
 const READY_TIMEOUT_MS = 30000;
+// What the map remembers (a webview's own storage does not last): the panels' widths for every map, and per map
+// (`hidden:<map>`) what is hidden. Only these keys, and only so much of them, are kept.
+const PANELS_KEY = 'codemap.panels';
+const HIDDEN_KEY = 'codemap.hidden';
+const HIDDEN_MAPS = 20;
+const HIDDEN_IDS = 5000;
 
 /** One code map per window: the webview with the 3D map, the analysis behind it and the live updates. */
 class CodeMapController {
@@ -213,7 +219,39 @@ class CodeMapController {
       return;
     }
 
-    this.panel.webview.postMessage(message);
+    this.post(message);
+  }
+
+  /** A graph goes with what the map remembers. */
+  post(message) {
+    this.panel.webview.postMessage(message.type === 'load' ? { ...message, remembered: this.remembered() } : message);
+  }
+
+  remembered() {
+    const values = { panels: this.context.globalState?.get(PANELS_KEY) ?? null };
+    for (const [map, value] of Object.entries(this.context.workspaceState.get(HIDDEN_KEY) ?? {})) values[`hidden:${map}`] = value.hidden;
+    return values;
+  }
+
+  /** Keeps a value the map asked to remember; anything else, or too much, is ignored. */
+  async remember(key, value) {
+    if (key === 'panels') {
+      const valid = value === null || (value && Number.isFinite(value.left) && Number.isFinite(value.right));
+      if (valid) await this.context.globalState?.update(PANELS_KEY, value === null ? undefined : { left: Math.round(value.left), right: Math.round(value.right) });
+      return;
+    }
+
+    const map = typeof key === 'string' && key.startsWith('hidden:') ? key.slice(7) : null;
+    if (!map || map.length > 1024) return;
+    const ids = (list) => Array.isArray(list) && list.every((id) => typeof id === 'string' && id.length <= 2048);
+    if (value !== null && !(value && ids(value.nodes ?? []) && ids(value.projects ?? []))) return;
+    if (value && (value.nodes?.length ?? 0) + (value.projects?.length ?? 0) > HIDDEN_IDS) return;
+    const all = { ...(this.context.workspaceState.get(HIDDEN_KEY) ?? {}) };
+    delete all[map];
+    if (value && (value.nodes?.length || value.projects?.length)) all[map] = { hidden: { nodes: value.nodes ?? [], projects: value.projects ?? [] }, at: Date.now() };
+    // The maps of this workspace hidden from last; the oldest are forgotten.
+    const kept = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, HIDDEN_MAPS);
+    await this.context.workspaceState.update(HIDDEN_KEY, kept.length ? Object.fromEntries(kept) : undefined);
   }
 
   async onMessage(message) {
@@ -225,7 +263,7 @@ class CodeMapController {
         this.mapInfo = { renderer: message.renderer, adapter: message.adapter, layout: message.layout };
         // The webview started again (e.g. reloaded after a GPU reset): it needs the graph again.
         if (this.doc && !this.queue.some((m) => m.type === 'load')) this.queue.unshift({ type: 'load', doc: this.doc, watching: this.settings.get('liveUpdate', true) });
-        for (const queued of this.queue.splice(0)) this.panel.webview.postMessage(queued);
+        for (const queued of this.queue.splice(0)) this.post(queued);
         break;
       case 'fatal':
         // The webview cannot show the 3D map (no WebGL 2): offer the browser instead.
@@ -246,6 +284,9 @@ class CodeMapController {
         break;
       case 'reanalyze':
         await this.analyze({ preserve: true });
+        break;
+      case 'remember':
+        await this.remember(message.key, message.value);
         break;
     }
   }

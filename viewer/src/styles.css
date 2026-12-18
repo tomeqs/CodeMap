@@ -53,7 +53,8 @@ code { font-family: var(--mono); font-size: 12px; }
 .small { font-size: 12px; }
 .hidden { display: none !important; }
 
-#app { position: fixed; inset: 0; }
+/* The panels' widths (dragged by their inner edge, remembered): everything placed beside a panel follows them. */
+#app { position: fixed; inset: 0; --left-w: 300px; --right-w: 360px; }
 #stage { position: absolute; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; outline: none; }
 
@@ -165,7 +166,7 @@ code { font-family: var(--mono); font-size: 12px; }
   position: absolute;
   top: calc(70px + var(--safe-top));
   bottom: calc(12px + var(--safe-bottom));
-  width: 300px;
+  width: var(--left-w);
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
@@ -179,11 +180,11 @@ code { font-family: var(--mono); font-size: 12px; }
 #left { left: 12px; }
 #left.collapsed { transform: translateX(calc(-100% - 20px)); }
 #left, #right { transition: transform 0.25s ease; }
-#right { right: 12px; width: 360px; }
+#right { right: 12px; width: var(--right-w); }
 .panel-toggle {
   position: absolute;
   top: calc(78px + var(--safe-top));
-  left: 318px;
+  left: calc(var(--left-w) + 18px);
   z-index: 9;
   padding: 2px 7px;
   border-radius: 7px;
@@ -192,10 +193,41 @@ code { font-family: var(--mono); font-size: 12px; }
 }
 .panel-toggle.collapsed { left: 12px; }
 
+/* The inner edge of a panel: drag it (or focus it and use the arrow keys) to change the width; double-click resets. */
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+#left .resize-handle { right: 0; }
+#right .resize-handle { left: 0; }
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.resize-handle:hover::after, .resize-handle:focus-visible::after, body.resizing .resize-handle::after { background: var(--accent); }
+/* While a panel is dragged nothing slides after it, and the text under the pointer is not selected. */
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing #left, body.resizing #right, body.resizing .panel-toggle, body.resizing #legend { transition: none; }
+
 .tabs { display: flex; gap: 4px; padding: 8px 8px 0; }
 .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 .tab-body { overflow: auto; padding: 10px 12px 16px; flex: 1; }
+/* The list's scroll bar stays clear of the width handle on the panel's edge. */
+#left .tab-body { margin-right: 8px; padding-right: 4px; }
 
 .section { margin-bottom: 16px; }
 .section h3 {
@@ -319,12 +351,12 @@ a:hover { text-decoration: underline; }
 #legend {
   position: absolute;
   bottom: calc(12px + var(--safe-bottom));
-  left: 330px;
+  left: calc(var(--left-w) + 30px);
   z-index: 7;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  max-width: calc(100% - 720px);
+  max-width: calc(100% - var(--left-w) - var(--right-w) - 60px);
   padding: 6px 10px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -362,7 +394,7 @@ a:hover { text-decoration: underline; }
   pointer-events: none;
   text-shadow: 0 0 6px #000;
 }
-#right:not(.hidden) ~ #hud { right: 384px; }
+#right:not(.hidden) ~ #hud { right: calc(var(--right-w) + 24px); }
 
 /* ---------------------------------------------------------------- call flow / sequence diagram */
 .flow-roots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -371,7 +403,7 @@ a:hover { text-decoration: underline; }
 .chip.role { font-size: 10px; padding: 0 6px; margin: 0 6px 0 0; color: var(--muted); }
 #sequence {
   position: absolute;
-  left: 330px;
+  left: calc(var(--left-w) + 30px);
   right: 12px;
   bottom: calc(12px + var(--safe-bottom));
   height: 46%;
@@ -386,7 +418,7 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
 }
 #left.collapsed ~ #sequence { left: 12px; }
-#right:not(.hidden) ~ #sequence { right: 384px; }
+#right:not(.hidden) ~ #sequence { right: calc(var(--right-w) + 24px); }
 .seq-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--panel-border); }
 .seq-head .spacer { flex: 1; }
 .seq-head .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -432,6 +464,8 @@ a:hover { text-decoration: underline; }
   .brand .title, #source-name { display: none; }
   .panel { width: calc(100% - 24px); }
   #right { width: calc(100% - 24px); top: auto; height: 55%; }
+  .resize-handle { display: none; }
+  #left .tab-body { margin-right: 0; padding-right: 12px; }
   #legend, #legend.wide { left: 12px; max-width: calc(100% - 24px); }
   #legend .li.faint { display: none; }
   .panel-toggle, .panel-toggle.collapsed { left: auto; right: 12px; }
