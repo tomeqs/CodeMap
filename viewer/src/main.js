@@ -1016,7 +1016,7 @@ class App {
       if (s.scope) el.append(h('span', { class: 'sep' }, '·'));
       const what = tree.direction === 'dependencies' ? 'and its dependencies' : 'and what depends on it';
       el.append(
-        h('span', { class: 'only', title: treeSummary(this.model, tree) }, `Only ${shortName(tree.root)} ${what} (${tree.found})`),
+        h('span', { class: 'only', title: `${shortName(tree.root)} ${what}: ${treeSummary(this.model, tree)}` }, `Only ${shortName(tree.root)} ${what} (${tree.found})`),
         h('button', { class: 'show-all', title: 'Show the whole map again', onClick: () => this.showAll() }, 'Show all'),
       );
     }
