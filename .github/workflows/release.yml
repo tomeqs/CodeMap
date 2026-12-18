@@ -225,8 +225,24 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      - name: GitHub release
+      # A published release is immutable: its files can't be replaced. A re-run (e.g. after renewing a store key) leaves it
+      # as it is and only retries the store steps below.
+      - name: Is the release already published?
+        id: published
         if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if url=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .html_url); then
+            echo "::notice::$TAG is already published ($url); its files stay as they are."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: GitHub release
+        if: steps.version.outputs.release == 'true' && steps.published.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
