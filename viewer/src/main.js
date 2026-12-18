@@ -1074,8 +1074,10 @@ class App {
       }
 
       if (!this.model) return;
-      // Plain keys only: Ctrl/Cmd+C copies, Ctrl+1 is the editor's, and text is typed in inputs and text areas.
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
+      // Plain keys only: Ctrl/Cmd+C copies, Ctrl+1 is the editor's, and text is typed in inputs and text areas. A ticked
+      // box or a slider keeps the focus (the filters are built again around it) and takes no letters: they reach the map.
+      const field = e.target instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(e.target.type);
+      const typing = field || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '/') {
         e.preventDefault();

@@ -527,6 +527,79 @@ try {
       }
     });
 
+    await test('a changed filter keeps the list where it was, and the box keeps the focus; the details keep their place', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'), { height: 560 });
+      try {
+        await settled(p, 60000);
+        const boxes = p.locator('#tab-filters .section', { has: p.locator('h3', { hasText: 'Projects' }) }).locator('input[type=checkbox]');
+        assert.ok(await boxes.count() > 2, 'the sample has projects to tick');
+        const top = await p.evaluate(() => {
+          const list = document.getElementById('tab-filters');
+          const projects = [...list.querySelectorAll('.section h3')].find((h3) => h3.textContent.startsWith('Projects'));
+          list.scrollTop = projects.offsetTop - 20;
+          return list.scrollTop;
+        });
+        assert.ok(top > 100, `the filter list scrolls (${top} px)`);
+
+        const box = boxes.nth(1);
+        await box.click();
+        await p.waitForFunction(() => window.codemap.state.hiddenProjects.size === 1);
+        const after = () => p.evaluate(() => ({
+          top: document.getElementById('tab-filters').scrollTop,
+          focused: document.activeElement?.closest('#tab-filters') ? document.activeElement.closest('label')?.textContent : null,
+        }));
+        const name = await boxes.nth(1).evaluate((input) => input.closest('label').textContent);
+        assert.deepEqual(await after(), { top, focused: name }, 'the list stayed and the unticked box has the focus');
+        assert.equal(await boxes.nth(1).isChecked(), false);
+
+        await p.keyboard.press('Space'); // a keyboard user ticks it again
+        await p.waitForFunction(() => window.codemap.state.hiddenProjects.size === 0);
+        assert.deepEqual(await after(), { top, focused: name });
+        await p.keyboard.press('c'); // letters still reach the map
+        await p.waitForFunction(() => window.codemap.state.view === 'city');
+        await p.keyboard.press('g');
+        await p.waitForFunction(() => window.codemap.state.view === 'galaxy');
+        assert.equal(await p.evaluate(() => document.getElementById('tab-filters').scrollTop), top, 'and the list stays through a view change');
+
+        // a hidden tab is where it was left
+        await p.click('#left .tabs button[data-tab="insights"]');
+        await p.evaluate(() => window.codemap.setState({ minWeight: 2 }));
+        await p.click('#left .tabs button[data-tab="filters"]');
+        assert.equal(await p.evaluate(() => document.getElementById('tab-filters').scrollTop), top);
+        await p.evaluate(() => window.codemap.setState({ minWeight: 1 }));
+
+        // the details of the same element, shown again for another highlight
+        const id = await p.evaluate(() => {
+          const app = window.codemap;
+          const unit = [...app.view.units].sort((a, b) => {
+            const size = (u) => Object.values(app.model.relations(u.id, u.node.level).outgoing).reduce((n, m) => n + m.size, 0) + Object.values(app.model.relations(u.id, u.node.level).incoming).reduce((n, m) => n + m.size, 0);
+            return size(b) - size(a);
+          })[0];
+          app.select(unit.id);
+          return unit.id;
+        });
+        const body = await p.evaluate(() => {
+          const el = document.querySelector('#right .body');
+          el.querySelector('details.rel-group[open]')?.removeAttribute('open');
+          el.scrollTop = Math.min(160, el.scrollHeight - el.clientHeight);
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details')].map((d) => d.open) };
+        });
+        assert.ok(body.top > 0, 'the details scroll');
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForFunction(() => window.codemap.selection?.mode === 'dependencies');
+        const again = await p.evaluate(() => {
+          const el = document.querySelector('#right .body');
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details')].map((d) => d.open) };
+        });
+        assert.deepEqual(again, body, 'the details stayed where they were');
+        await p.evaluate((first) => window.codemap.select(window.codemap.view.units.find((u) => u.id !== first).id), id);
+        assert.equal(await p.evaluate(() => document.querySelector('#right .body').scrollTop), 0, 'another element starts at its top');
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
     await test('the worker and the main thread compute the same layout', async () => {
       const result = await page.evaluate(async () => {
         const app = window.codemap;

@@ -2,7 +2,7 @@ import { EDGE_KINDS, KIND_COLORS, KIND_SHAPES, SHAPE_GLYPHS, TAG_COLORS, edgeCol
 import { LIFETIMES } from '../data/di.js';
 import { VIOLATION_COLORS } from '../views/galaxy.js';
 import { METRICS, defaultEdgeKinds, serializeDoc } from '../data/model.js';
-import { clear, fmt, h, shortName } from './dom.js';
+import { clear, fmt, h, readPlace, restorePlace, shortName } from './dom.js';
 import { host } from '../data/host.js';
 import { rememberRenderer, rendererPreference } from '../gpu/renderer.js';
 import { layoutKind } from '../layout/engine.js';
@@ -14,11 +14,19 @@ export class Sidebar {
     this.filters = document.getElementById('tab-filters');
     this.insights = document.getElementById('tab-insights');
     this.about = document.getElementById('tab-about');
+    /** How far each hidden tab was scrolled when it was left (a hidden element has no scroll position). */
+    this.scrolls = new Map();
 
     document.querySelectorAll('#left .tabs button').forEach((button) =>
       button.addEventListener('click', () => {
         document.querySelectorAll('#left .tabs button').forEach((b) => b.classList.toggle('active', b === button));
-        for (const tab of ['filters', 'insights', 'about']) document.getElementById('tab-' + tab).classList.toggle('hidden', tab !== button.dataset.tab);
+        for (const tab of ['filters', 'insights', 'about']) {
+          const el = document.getElementById('tab-' + tab);
+          const shown = tab === button.dataset.tab;
+          if (!shown && !el.classList.contains('hidden')) this.scrolls.set(el, el.scrollTop);
+          el.classList.toggle('hidden', !shown);
+          if (shown && this.scrolls.has(el)) el.scrollTop = this.scrolls.get(el);
+        }
       }),
     );
   }
@@ -29,12 +37,35 @@ export class Sidebar {
     this.renderAbout();
   }
 
-  // ------------------------------------------------------------------ filters
+  /**
+   * Builds a tab again where the reader was: a changed filter does not send the list back to the top, the open groups
+   * stay open and the ticked box keeps the keyboard focus.
+   */
+  rebuild(el, build) {
+    const shown = !el.classList.contains('hidden');
+    const place = readPlace(el);
+    build(clear(el));
+    if (shown) return restorePlace(el, place);
+    restorePlace(el, { ...place, scrollTop: undefined, focus: null });
+  }
 
   renderFilters() {
+    this.rebuild(this.filters, (el) => this.buildFilters(el));
+  }
+
+  renderInsights() {
+    this.rebuild(this.insights, (el) => this.buildInsights(el));
+  }
+
+  renderAbout() {
+    this.rebuild(this.about, (el) => this.buildAbout(el));
+  }
+
+  // ------------------------------------------------------------------ filters
+
+  buildFilters(el) {
     const { app } = this;
     const { model, state } = app;
-    const el = clear(this.filters);
     const metricOptions = Object.entries(METRICS).filter(([key]) => model.nodes.some((n) => n.metrics[key] !== undefined));
 
     const select = (value, options, onChange) =>
@@ -210,11 +241,10 @@ export class Sidebar {
 
   // ------------------------------------------------------------------ insights
 
-  renderInsights() {
+  buildInsights(el) {
     const { app } = this;
     const { model } = app;
     const analysis = model.doc.analysis ?? {};
-    const el = clear(this.insights);
 
     this.renderEntryInsights(el);
     this.renderDiInsights(el, analysis.di);
@@ -422,10 +452,9 @@ export class Sidebar {
     );
   }
 
-  renderAbout() {
+  buildAbout(el) {
     const { model } = this.app;
     const doc = model.doc;
-    const el = clear(this.about);
     const stats = doc.stats ?? {};
     const kv = (pairs) => h('div', { class: 'kv' }, pairs.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [h('div', { class: 'k' }, k), h('div', {}, v)]));
 

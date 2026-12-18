@@ -2,7 +2,7 @@ import { EDGE_KINDS, kindColor } from '../data/palette.js';
 import { METRICS } from '../data/model.js';
 import { LIFETIME_COLORS } from '../data/di.js';
 import { entryMethodsOf, flowIndex } from '../data/flow.js';
-import { fmt, h, shortName } from './dom.js';
+import { fmt, h, readPlace, restorePlace, shortName } from './dom.js';
 import { host } from '../data/host.js';
 
 const METRICS_BY_LEVEL = {
@@ -58,6 +58,9 @@ export class DetailsPanel {
   }
 
   show(node, unitLevel) {
+    // The same element shown again (another highlight, a live update): the reader keeps their place in it.
+    const same = this.node?.id === node.id && !this.el.classList.contains('hidden');
+    const place = same ? readPlace(this.el, this.el.querySelector('.body')) : null;
     this.node = node;
     const app = this.app;
     const model = app.model;
@@ -169,6 +172,8 @@ export class DetailsPanel {
 
       body.append(section);
     }
+
+    if (place) restorePlace(this.el, place, body);
   }
 
   /** How the container builds this type: registrations, what its constructor receives, problems. */
