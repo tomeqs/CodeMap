@@ -64,7 +64,7 @@ function sectionOf(el, root) {
 }
 
 const headingOf = (section, root) => (section === root ? '' : ownText(section.querySelector(':scope > h3')));
-const detailsKey = (details, root) => `${headingOf(sectionOf(details, root), root)}|${ownText(details.querySelector(':scope > summary'))}`;
+const detailsKey = (details, root) => `${headingOf(sectionOf(details, root), root)}|${details.dataset.key ?? ownText(details.querySelector(':scope > summary'))}`;
 
 /**
  * Where the reader is in a panel that is about to be built again: how far it is scrolled, which groups are open and

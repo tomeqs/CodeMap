@@ -307,12 +307,14 @@ export class CodeModel {
 
   /**
    * Nodes visible at the requested level after filters.
-   * state: { level, scope, hiddenProjects:Set, hidden:Set, showExternal, showTests }
+   * state: { level, scope, hiddenProjects:Set, hidden:Set, showExternal, showTests, focusIds?:Set (show only these) }
    */
   units(state) {
     const result = [];
     const scope = state.scope ? this.byId.get(state.scope) : null;
+    const focus = state.focusIds;
     for (const node of this.nodes) {
+      if (focus && !focus.has(node.id)) continue;
       if (!this.isUnitCandidate(node, state)) continue;
       if (scope && !(this.enter[scope.idx] <= this.enter[node.idx] && this.exit[node.idx] <= this.exit[scope.idx])) continue;
       result.push(node);

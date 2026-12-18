@@ -8,6 +8,7 @@
 //                                       samples/shop-ts, samples/shop-py, samples/shop-cpp, samples/shop-swift and of samples/
 //                                       (every language in one map); CI passes it
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { CHROMIUM_ARGS, fixture, graph, launch, open, serve, settled } from './lib.mjs';
 
@@ -688,6 +689,113 @@ try {
         assert.deepEqual(errs, []);
       } finally {
         await p.close();
+      }
+    });
+
+    await test('the dependencies of one element: a tree equal to what Dependencies ↓ lights up; show only these, Markdown and JSON', async () => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+      const p = await context.newPage();
+      const errs = [];
+      p.on('pageerror', (error) => errs.push(`pageerror: ${error.message}`));
+      p.on('console', (message) => message.type() === 'error' && errs.push(`console: ${message.text()}`));
+      try {
+        await p.goto(query('/sample.codemap.json'));
+        await settled(p, 60000);
+        // The element that depends on the most units, transitively (change coupling off: it is not a dependency).
+        const root = await p.evaluate(() => {
+          const app = window.codemap;
+          app.setState({ edgeKinds: new Set([...app.state.edgeKinds].filter((k) => k !== 'changesWith')) });
+          let best = null;
+          for (const u of app.view.units) {
+            const n = app.graph.reach(u.id, 'out').nodes.size;
+            if (!best || n > best.n) best = { id: u.id, name: u.node.name, n };
+          }
+          app.select(best.id);
+          return best;
+        });
+        const all = await p.evaluate(() => window.codemap.view.units.length);
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForSelector('#right .deps .dep-list');
+        const lit = await p.evaluate(() => {
+          const app = window.codemap;
+          const h = app.view.highlight;
+          // the same set, by a walk of its own over the links on the map
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const seen = new Set([h.primary]);
+          const queue = [h.primary];
+          while (queue.length) {
+            const id = queue.shift();
+            for (const l of app.view.links) if (end(l.source) === id && !seen.has(end(l.target))) (seen.add(end(l.target)), queue.push(end(l.target)));
+          }
+          return { lit: [...h.nodes].filter((id) => id !== h.primary).sort(), walked: [...seen].filter((id) => id !== h.primary).sort() };
+        });
+        assert.deepEqual(lit.walked, lit.lit, 'the highlight is the transitive dependencies');
+        assert.ok(lit.lit.length > 2, `${root.name} depends on ${lit.lit.length}`);
+        const summary = await p.textContent('#right .deps .small.muted');
+        assert.match(summary, new RegExp(`^${lit.lit.length} types in \\d+ projects?, up to \\d+ steps?$`), summary);
+
+        // JSON: the same elements, every link between them
+        const [download] = await Promise.all([p.waitForEvent('download'), p.click('#right .deps button:text-is("Save as JSON")')]);
+        const json = JSON.parse(await readFile(await download.path(), 'utf8'));
+        assert.equal(json.format, 'codemap-dependencies');
+        assert.equal(json.version, 1);
+        assert.equal(json.direction, 'dependencies');
+        assert.deepEqual(json.start, [root.id]);
+        assert.deepEqual(json.elements.filter((e) => e.depth > 0).map((e) => e.id).sort(), lit.lit, 'the tree holds what the map lights up');
+        const ids = new Set(json.elements.map((e) => e.id));
+        for (const e of json.elements) if (e.depth > 0) assert.ok(ids.has(e.via) && json.elements.find((x) => x.id === e.via).depth === e.depth - 1, `${e.id} hangs under a step above it`);
+        const onMap = await p.evaluate((elements) => {
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const set = new Set(elements);
+          return window.codemap.view.links.filter((l) => set.has(end(l.source)) && set.has(end(l.target))).length;
+        }, [...ids]);
+        assert.equal(json.links.length, onMap, 'every link between them');
+
+        // Markdown: one line per element, indented by step
+        await p.click('#right .deps button:text-is("Copy as Markdown")');
+        await p.waitForSelector('#right .deps button:text-is("Copied")');
+        const markdown = await p.evaluate(() => navigator.clipboard.readText());
+        assert.match(markdown, new RegExp(`^# Dependencies of .*${root.name}`));
+        const items = markdown.split('\n').filter((line) => /^\s*- /.test(line));
+        assert.equal(items.length, json.elements.length);
+        assert.ok(items.some((line) => /^ {2}- `/.test(line)), 'the first step is indented under the element');
+
+        // the rows: the first step drawn, deeper ones folded
+        const firstStep = json.elements.filter((e) => e.depth === 1).length;
+        assert.equal(await p.locator('#right .deps > .dep-list > .dep-row, #right .deps > .dep-list > details.dep').count(), Math.min(500, firstStep));
+
+        // show only these, then the whole map again
+        await p.click('#right .deps button:text-is("Show only these")');
+        await p.waitForFunction(() => window.codemap.state.focus);
+        const only = await p.evaluate(() => window.codemap.view.units.map((u) => u.id).sort());
+        assert.deepEqual(only, [...ids].sort(), 'the map keeps the element and its dependencies');
+        assert.match(await p.textContent('#breadcrumb'), /Only .* and its dependencies/);
+        await p.evaluate(() => window.codemap.setView('city'));
+        assert.deepEqual(await p.evaluate(() => window.codemap.view.units.map((u) => u.id).sort()), [...ids].sort(), 'the city too');
+        await p.evaluate(() => window.codemap.setView('galaxy'));
+        await p.click('#breadcrumb .show-all');
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), all);
+        assert.equal(await p.evaluate(() => window.codemap.state.focus), null);
+
+        // a hidden element is not in the tree, and the walk does not go through it
+        const step = json.elements.find((e) => e.depth === 1);
+        await p.evaluate((id) => window.codemap.hide(id), step.id);
+        await p.waitForSelector('#right .deps .dep-list');
+        const [again] = await Promise.all([p.waitForEvent('download'), p.click('#right .deps button:text-is("Save as JSON")')]);
+        const without = JSON.parse(await readFile(await again.path(), 'utf8'));
+        assert.ok(!without.elements.some((e) => e.id === step.id));
+        assert.ok(without.elements.length < json.elements.length);
+        await p.evaluate(() => window.codemap.unhide());
+
+        // Impact ↑ counts what the map lights up too
+        await p.click('#right .btns button:has-text("Impact")');
+        await p.waitForFunction(() => window.codemap.selection?.mode === 'dependents');
+        const impact = await p.evaluate(() => window.codemap.view.highlight.nodes.size - 1);
+        assert.match(await p.textContent('#right .deps h3'), /Impact/);
+        if (impact) assert.match(await p.textContent('#right .deps .small.muted'), new RegExp(`^${impact} type`));
+        assert.deepEqual(errs, []);
+      } finally {
+        await context.close();
       }
     });
 

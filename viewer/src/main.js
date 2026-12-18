@@ -24,6 +24,7 @@ import { GraphIndex } from './data/graph-index.js';
 import { checkWorker } from './layout/worker-layout.js';
 import { layoutKind } from './layout/engine.js';
 import { GlassesSession } from './xr/glasses.js';
+import { FOCUS_VIEWS, dependencyTree, treeSummary } from './data/dependencies.js';
 import { PanelSizes } from './ui/resize.js';
 import { prefs } from './data/prefs.js';
 
@@ -126,6 +127,8 @@ class App {
       flowDepth: 8,
       matrixHeight: 'log',
       semantic: false,
+      // Show only these: an element's dependencies or dependents ({ root, direction }); not remembered.
+      focus: null,
     };
 
     document.getElementById('source-name').textContent = doc.source?.name ?? '';
@@ -331,8 +334,8 @@ class App {
 
     this.rebuild();
     this.sidebar.renderFilters();
-    // The details mark what is hidden.
-    if (this.selection && ('hidden' in patch || 'hiddenProjects' in patch)) this.details.show(this.model.get(this.selection.nodeId), this.model.get(this.selection.unitId)?.level);
+    // The details mark what is hidden, and offer Show only these or Show all.
+    if (this.selection && ('hidden' in patch || 'hiddenProjects' in patch || 'focus' in patch)) this.details.show(this.model.get(this.selection.nodeId), this.model.get(this.selection.unitId)?.level);
   }
 
   /** Living / calm / off (remembered by the stage); views pick their decoration by it. */
@@ -411,6 +414,15 @@ class App {
     const s = this.state;
     const model = this.model;
     const semantic = s.semantic && s.view === 'galaxy';
+    // Show only these: worked out again for the current level and filters.
+    if (s.focus && !model.get(s.focus.root)) s.focus = null;
+    s.focusIds = null;
+    this.focusTree = null;
+    if (s.focus && FOCUS_VIEWS.has(s.view)) {
+      this.focusTree = dependencyTree(model, s.focus.root, s, s.focus.direction);
+      s.focusIds = new Set(this.focusTree?.items.map((i) => i.id));
+    }
+
     document.querySelectorAll('#level-toggle button').forEach((b) => b.classList.toggle('active', semantic ? b.dataset.level === 'auto' : b.dataset.level === s.level));
 
     if (semantic) {
@@ -818,6 +830,7 @@ class App {
       this.toast(`Shown again: ${covering.map((c) => shortName(this.model.get(c))).join(', ')}`, 'info');
     }
 
+    if (s.focusIds && !this.view.byId?.has(id) && !this.unitFor(node)) (s.focus = null), (changed = true);
     if (node.isTest && !s.showTests) (s.showTests = true), (changed = true);
     if (node.external && !s.showExternal) (s.showExternal = true), (changed = true);
 
@@ -867,6 +880,21 @@ class App {
     }
 
     this.select(id, { focus: true });
+  }
+
+  /** Shows only an element and its dependencies (or what depends on it) on the map, over the whole map. */
+  showOnly(id, direction) {
+    // What is left is framed once its layout has settled (the galaxy keeps the positions it knows), as is the whole map
+    // again after Show all, also when the camera was moved.
+    this.view.userMoved = false;
+    this.setState({ focus: { root: id, direction }, scope: null });
+  }
+
+  /** The whole map again after "Show only these". */
+  showAll() {
+    if (!this.state.focus) return;
+    this.view.userMoved = false;
+    this.setState({ focus: null });
   }
 
   /** Takes an element off the map with its links (a project: its box in Filters › Projects); Filters › Hidden shows it again. */
@@ -967,14 +995,26 @@ class App {
     const el = document.getElementById('breadcrumb');
     clear(el);
     const s = this.state;
-    if (!s.scope) return el.classList.add('hidden');
+    const tree = this.focusTree;
+    if (!s.scope && !tree) return el.classList.add('hidden');
     el.classList.remove('hidden');
-    const chain = [];
-    for (let n = this.model.get(s.scope); n; n = n.parent ? this.model.get(n.parent) : null) chain.unshift(n);
-    el.append(h('button', { onClick: () => this.navigateScope(null) }, 'All'));
-    for (const n of chain) {
-      el.append(h('span', { class: 'sep' }, '›'));
-      el.append(h('button', { onClick: () => this.navigateScope(n.id), title: n.fullName ?? n.name }, n.kind === 'namespace' ? n.name : shortName(n)));
+    if (s.scope) {
+      const chain = [];
+      for (let n = this.model.get(s.scope); n; n = n.parent ? this.model.get(n.parent) : null) chain.unshift(n);
+      el.append(h('button', { onClick: () => this.navigateScope(null) }, 'All'));
+      for (const n of chain) {
+        el.append(h('span', { class: 'sep' }, '›'));
+        el.append(h('button', { onClick: () => this.navigateScope(n.id), title: n.fullName ?? n.name }, n.kind === 'namespace' ? n.name : shortName(n)));
+      }
+    }
+
+    if (tree) {
+      if (s.scope) el.append(h('span', { class: 'sep' }, '·'));
+      const what = tree.direction === 'dependencies' ? 'and its dependencies' : 'and what depends on it';
+      el.append(
+        h('span', { class: 'only', title: treeSummary(this.model, tree) }, `Only ${shortName(tree.root)} ${what} (${tree.found})`),
+        h('button', { class: 'show-all', title: 'Show the whole map again', onClick: () => this.showAll() }, 'Show all'),
+      );
     }
   }
 

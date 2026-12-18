@@ -326,6 +326,24 @@ input[type='range'] { width: 120px; accent-color: var(--accent); }
 .rel-group summary .count { margin-left: auto; color: var(--faint); }
 .rel-item { display: flex; gap: 6px; padding: 3px 6px 3px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; }
 .rel-item.is-hidden { opacity: 0.5; }
+
+/* Dependencies ↓ / Impact ↑ of the selected element: one step per level of the tree, deeper steps folded. */
+.deps .btns { margin: 8px 0; }
+.dep-list .dep-list { margin-left: 12px; padding-left: 6px; border-left: 1px solid var(--panel-border); }
+.dep-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 6px; font-size: 12px; min-width: 0; }
+summary.dep-row { cursor: pointer; list-style: none; }
+summary.dep-row::-webkit-details-marker { display: none; }
+summary.dep-row::before { content: '▸'; color: var(--faint); width: 8px; flex: none; }
+details.dep[open] > summary.dep-row::before { content: '▾'; }
+div.dep-row { padding-left: 18px; }
+.dep-row:hover { background: rgba(110, 168, 255, 0.1); }
+.dep-row .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.dep-row .name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dep-row .via { margin-left: auto; color: var(--faint); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dep-row .count { color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+.copy-fallback { width: 100%; margin-top: 8px; font: 11px ui-monospace, monospace; background: rgba(0, 0, 0, 0.25); color: var(--text); border: 1px solid var(--panel-border); border-radius: 6px; }
+#breadcrumb .only { color: var(--text); padding: 0 6px; }
+#breadcrumb .show-all { border-color: var(--accent); }
 .rel-item .chip { font-size: 9px; padding: 0 5px; }
 .rel-item:hover { background: rgba(110, 168, 255, 0.12); }
 .rel-item .w { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -400,6 +418,8 @@ a:hover { text-decoration: underline; }
   text-shadow: 0 0 6px #000;
 }
 #right:not(.hidden) ~ #hud { right: calc(var(--right-w) + 24px); }
+/* Under the bar above the map (drilled in, show only these), not behind it. */
+#breadcrumb:not(.hidden) ~ #hud { top: calc(114px + var(--safe-top)); }
 
 /* ---------------------------------------------------------------- call flow / sequence diagram */
 .flow-roots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -486,6 +506,7 @@ a:hover { text-decoration: underline; }
   .panel, #breadcrumb { top: calc(150px + var(--safe-top)); }
   .panel-toggle { top: calc(156px + var(--safe-top)); }
   #hud { top: calc(158px + var(--safe-top)); right: 52px; }
+  #breadcrumb:not(.hidden) ~ #hud { top: calc(194px + var(--safe-top)); }
   #legend { display: none; }
 }
 
