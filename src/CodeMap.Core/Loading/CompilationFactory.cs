@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -73,9 +74,14 @@ public sealed class CompilationFactory
 
         var references = new List<MetadataReference>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var framework = new Dictionary<string, (string Path, int Index)>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in FrameworkAssemblies(project))
         {
-            if (names.Add(Path.GetFileNameWithoutExtension(path)) && GetReference(path) is { } reference) references.Add(reference);
+            if (names.Add(Path.GetFileNameWithoutExtension(path)) && GetReference(path) is { } reference)
+            {
+                framework[Path.GetFileNameWithoutExtension(path)] = (path, references.Count);
+                references.Add(reference);
+            }
         }
 
         if (FrameworkLocator.RuntimeDirectory == null)
@@ -88,7 +94,19 @@ public sealed class CompilationFactory
 
         foreach (var path in PackageAssemblies(project))
         {
-            if (names.Add(Path.GetFileNameWithoutExtension(path)) && GetReference(path) is { } reference) references.Add(reference);
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (names.Add(name))
+            {
+                if (GetReference(path) is { } reference) references.Add(reference);
+            }
+            else if (framework.TryGetValue(name, out var inFramework) && AssemblyVersion(path) > AssemblyVersion(inFramework.Path)
+                     && GetReference(path) is { } newer)
+            {
+                // A package newer than the framework's copy (System.Collections.Immutable 9 on net8.0) wins, as in the
+                // build: the packages compiled against it would not bind to the older one.
+                references[inFramework.Index] = newer;
+                framework[name] = (path, inFramework.Index);
+            }
         }
 
         references.AddRange(projectReferences);
@@ -108,6 +126,20 @@ public sealed class CompilationFactory
             reportSuppressedDiagnostics: false);
 
         return CSharpCompilation.Create(project.AssemblyName, trees, references, options);
+    }
+
+    private static Version AssemblyVersion(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var pe = new PEReader(stream);
+            return pe.HasMetadata ? pe.GetMetadataReader().GetAssemblyDefinition().Version : new Version(0, 0);
+        }
+        catch
+        {
+            return new Version(0, 0);
+        }
     }
 
     private MetadataReference? GetReference(string path) =>

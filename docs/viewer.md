@@ -25,6 +25,8 @@ browser, the editor integrations, the GPU and the AR glasses mode.
   * The top plane is the entry point, and each lower one is one call deeper.
   * The **sequence diagram** shows the same flow as participants (types) and messages (`alt` for several possible
     implementations, `loop` for `IEnumerable<T>`).
+  * A `new X` step shows what X's constructor calls (C#: also through `: base(...)` and `: this(...)`), under X's
+    activation bar.
   * It can be copied as **Mermaid** (paste it into GitHub, GitLab, Notion or docs) or downloaded as `.mmd` / `.svg`.
   * You choose the entry point in Insights (*Entry points*), in the list in the view, or with the *Call flow ↘* button
     on any method.

@@ -16,21 +16,43 @@ internal sealed class TypeAnalyzer
     private readonly bool _isTestProject;
     private readonly ReferenceWalker _walker;
 
-    public TypeAnalyzer(GraphBuilder builder, SemanticModel model, string projectName, bool isTestProject)
+    /// <summary>
+    /// Set for a generated file that is left off the map (Form1.Designer.cs): it declares nothing, and what its code does
+    /// for a type with a hand-written part (Form1 subscribes button1_Click) is recorded for that type. The function tells
+    /// whether a file is on the map.
+    /// </summary>
+    private readonly Func<SyntaxTree, bool>? _foldInto;
+
+    public TypeAnalyzer(GraphBuilder builder, SemanticModel model, string projectName, bool isTestProject, Func<SyntaxTree, bool>? foldInto = null)
     {
         _builder = builder;
         _model = model;
         _projectName = projectName;
         _isTestProject = isTestProject;
+        _foldInto = foldInto;
         _relativePath = Path.GetRelativePath(builder.Root, model.SyntaxTree.FilePath).Replace('\\', '/');
-        _walker = new ReferenceWalker(builder, model) { RelativePath = _relativePath };
+        _walker = new ReferenceWalker(builder, model) { RelativePath = _relativePath, WithoutLines = foldInto != null };
+    }
+
+    private bool Folding => _foldInto != null;
+
+    /// <summary>Whether a generated file has anything to fold: a partial type, or attributes of the assembly.</summary>
+    public static bool HasFoldableCode(SyntaxTree tree, CancellationToken ct)
+    {
+        var root = (CompilationUnitSyntax)tree.GetRoot(ct);
+        return root.AttributeLists.Count > 0
+               || root.DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
+                   .Any(n => n is TypeDeclarationSyntax type && type.Modifiers.Any(SyntaxKind.PartialKeyword));
     }
 
     public void Run(CancellationToken ct)
     {
         var root = (CompilationUnitSyntax)_model.SyntaxTree.GetRoot(ct);
 
-        if (root.Members.Any(m => m is GlobalStatementSyntax)) ProcessTopLevelStatements(root);
+        if (!Folding && root.Members.Any(m => m is GlobalStatementSyntax)) ProcessTopLevelStatements(root);
+
+        // [assembly: …] and [module: …] belong to the project.
+        _walker.Walk(root.AttributeLists, _builder.ProjectKey(_projectName), null, EdgeKinds.Uses);
 
         foreach (var node in root.DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax))
         {
@@ -40,12 +62,16 @@ internal sealed class TypeAnalyzer
                 case BaseTypeDeclarationSyntax type:
                     ProcessType(type);
                     break;
-                case DelegateDeclarationSyntax @delegate:
+                case DelegateDeclarationSyntax @delegate when !Folding:
                     ProcessDelegate(@delegate);
                     break;
             }
         }
     }
+
+    /// <summary>When folding: the key of a type that is also declared in a file on the map; null for one only generated.</summary>
+    private string? FoldKey(INamedTypeSymbol type) =>
+        type.DeclaringSyntaxReferences.Any(r => _foldInto!(r.SyntaxTree)) ? GraphBuilder.SymbolKey(type) : null;
 
     // ------------------------------------------------------------------ types
 
@@ -94,7 +120,11 @@ internal sealed class TypeAnalyzer
             lock (draft)
             {
                 draft.Node.Modifiers ??= new List<string>();
-                if (!draft.Node.Modifiers.Contains("partial")) draft.Node.Modifiers.Add("partial");
+                if (!draft.Node.Modifiers.Contains("partial"))
+                {
+                    draft.Node.Modifiers.Add("partial");
+                    draft.Node.Signature = TypeSignature(type, draft.Node);
+                }
             }
         }
 
@@ -111,13 +141,23 @@ internal sealed class TypeAnalyzer
         }
 
         if (_model.GetDeclaredSymbol(declaration) is not INamedTypeSymbol type) return;
-        var declared = DeclareType(type, declaration);
-        if (declared == null) return;
-        var (key, draft) = declared.Value;
+        string key;
+        GraphBuilder.NodeDraft? draft = null;
+        if (Folding)
+        {
+            if (declaration is not TypeDeclarationSyntax || FoldKey(type) is not { } foldKey) return;
+            key = foldKey;
+        }
+        else
+        {
+            var declared = DeclareType(type, declaration);
+            if (declared == null) return;
+            (key, draft) = declared.Value;
+        }
 
         _walker.Walk(declaration.AttributeLists, key, type, EdgeKinds.Uses);
 
-        if (declaration is EnumDeclarationSyntax enumDeclaration)
+        if (declaration is EnumDeclarationSyntax enumDeclaration && draft != null)
         {
             lock (draft) draft.Node.SetMetric("enumMembers", draft.Node.Metric("enumMembers") + enumDeclaration.Members.Count);
             foreach (var member in enumDeclaration.Members)
@@ -157,7 +197,7 @@ internal sealed class TypeAnalyzer
         {
             foreach (var baseType in typeDeclaration.BaseList.Types)
             {
-                if (baseType is PrimaryConstructorBaseTypeSyntax primary) _walker.Walk(primary.ArgumentList, key, type, EdgeKinds.Uses);
+                if (baseType is PrimaryConstructorBaseTypeSyntax primary) _walker.Walk(primary, key, type, EdgeKinds.Uses);
 
                 // IRepository<Order>, AbstractValidator<Order>: the base itself is inherits / implements (EmitTypeRelations),
                 // its type arguments are dependencies too. Only the outermost lists: the walker visits nested ones itself.
@@ -186,7 +226,7 @@ internal sealed class TypeAnalyzer
     private void ProcessExtensionBlock(TypeDeclarationSyntax block)
     {
         if (block.Parent is not TypeDeclarationSyntax container || _model.GetDeclaredSymbol(container) is not INamedTypeSymbol containerType) return;
-        var containerKey = GraphBuilder.SymbolKey(containerType);
+        var containerKey = Folding ? FoldKey(containerType) : GraphBuilder.SymbolKey(containerType);
         if (containerKey == null) return;
 
         if (block.ParameterList is { Parameters.Count: > 0 } receiver)
@@ -223,8 +263,15 @@ internal sealed class TypeAnalyzer
                     ISymbol? implementation;
                     try { implementation = type.FindImplementationForInterfaceMember(interfaceMember); }
                     catch { continue; }
-                    if (implementation == null || !SymbolEqualityComparer.Default.Equals(implementation.ContainingType?.OriginalDefinition, type.OriginalDefinition)) continue;
-                    _builder.AddEdge(_builder.MemberKey(implementation), _builder.MemberKey(interfaceMember), EdgeKinds.Implements);
+                    // Its own member, or one it inherits from a base class of the analyzed code (class Derived : Base, IRun
+                    // with Base.Run): every type that reaches the pair records it, once.
+                    if (implementation?.ContainingType is not { } implementingType || !_builder.IsInternal(implementingType)) continue;
+                    var implementationKey = _builder.MemberKey(implementation);
+                    var interfaceMemberKey = _builder.MemberKey(interfaceMember);
+                    if (_builder.Once($"implements:{implementationKey}>{interfaceMemberKey}"))
+                    {
+                        _builder.AddEdge(implementationKey, interfaceMemberKey, EdgeKinds.Implements);
+                    }
                 }
             }
 
@@ -386,6 +433,7 @@ internal sealed class TypeAnalyzer
                     _walker.Walk(field.AttributeLists, key, type, EdgeKinds.Uses);
                     _walker.Walk(field.Declaration.Type, key, type, EdgeKinds.Holds);
                     _walker.Walk(variable.Initializer, key, type, EdgeKinds.Uses);
+                    if (symbol is IEventSymbol { OverriddenEvent: { } overridden }) AddOverride(key, overridden);
                 }
 
                 break;
@@ -393,15 +441,18 @@ internal sealed class TypeAnalyzer
         }
     }
 
+    /// <summary>Member-level only: a folded member has no node of its own to override from.</summary>
     private void AddOverride(string? key, ISymbol overridden)
     {
-        if (_builder.IsInternal(overridden)) _builder.AddEdge(key, _builder.MemberKey(overridden), EdgeKinds.Overrides);
+        if (!Folding && _builder.IsInternal(overridden)) _builder.AddEdge(key, _builder.MemberKey(overridden), EdgeKinds.Overrides);
     }
 
     /// <param name="declaration">Syntax used for location / size / complexity.</param>
     /// <param name="locationNode">Syntax whose line span is reported (a single field variable, a positional parameter...).</param>
+    /// <returns>The member's key; when folding, the type's: the member gets no node, its code counts for the type.</returns>
     private string? DeclareMember(ISymbol symbol, string kind, string typeKey, SyntaxNode declaration, SyntaxNode locationNode, bool isPositional = false)
     {
+        if (Folding) return typeKey;
         var key = GraphBuilder.SymbolKey(GraphBuilder.Normalize(symbol));
         if (key == null) return null;
 
@@ -475,6 +526,8 @@ internal sealed class TypeAnalyzer
         if (key == null) return;
         var draft = _builder.GetOrAddNode(key, () =>
         {
+            // The compiler picks the return type from the statements: void, int, Task or Task<int>.
+            var modifiers = entryPoint.IsAsync ? new List<string> { "static", "async" } : new List<string> { "static" };
             var node = new GraphNode
             {
                 Kind = NodeKinds.Method,
@@ -483,8 +536,8 @@ internal sealed class TypeAnalyzer
                 Parent = typeKey,
                 Project = _builder.ProjectKey(_projectName),
                 Accessibility = "private",
-                Modifiers = new List<string> { "static" },
-                Signature = "static void Main(string[] args)",
+                Modifiers = modifiers,
+                Signature = $"{string.Join(' ', modifiers)} {entryPoint.ReturnType.ToDisplayString(SymbolFormats.ShortType)} Main(string[] args)",
             };
             node.AddTag(Tags.EntryPoint);
             return node;

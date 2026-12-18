@@ -343,7 +343,8 @@ internal static partial class Tools
             object Tree(CallFlow.Step step, CallFlow.Step? caller)
             {
                 budget--;
-                var children = budget <= 0 ? new List<object>() : step.Children.Where(c => c.Kind != "create").Select(c => Tree(c, step)).ToList();
+                // A creation's constructors are calls of the member that creates.
+                var children = budget <= 0 ? new List<object>() : step.Children.SelectMany(c => c.Kind == "create" ? c.Children : new List<CallFlow.Step> { c }).Select(c => Tree(c, step)).ToList();
                 var callerFile = caller != null ? s.Index.AncestorsAndSelf(caller.Node).Select(n => n.Location?.File).FirstOrDefault(f => f != null) : null;
                 return new
                 {

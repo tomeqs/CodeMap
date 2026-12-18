@@ -67,12 +67,12 @@
     "members": 149,
     "packages": 3,
     "externalTypes": 0,
-    "edges": 290,
+    "edges": 291,
     "files": 46,
     "lines": 771,
     "cycles": 1,
     "edges.holds": 5,
-    "edges.calls": 56,
+    "edges.calls": 57,
     "edges.instantiates": 12,
     "edges.accepts": 12,
     "edges.accesses": 74,
@@ -2947,6 +2947,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 1,
         "loc": 7,
         "parameters": 4
       }
@@ -3720,7 +3721,7 @@
       "metrics": {
         "complexity": 2,
         "fanIn": 1,
-        "fanOut": 6,
+        "fanOut": 7,
         "loc": 12,
         "parameters": 3
       }
@@ -6239,7 +6240,7 @@
       "source": "M:Booking.Domain.Reservations.Reservation.Cancel",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Booking.Domain.Reservations.Reservation.Confirm",
@@ -6251,7 +6252,7 @@
       "source": "M:Booking.Domain.Reservations.Reservation.Confirm",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 4
+      "weight": 2
     },
     {
       "source": "M:Booking.Domain.Reservations.ReservationId.ToString",
@@ -6281,7 +6282,7 @@
       "source": "M:Booking.Domain.Reservations.ReservationRules.CanCancel(Booking.Domain.Reservations.Reservation)",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Booking.Domain.Reservations.ReservationRules.RequireForCancel(Booking.Domain.Reservations.Reservation)",
@@ -6567,7 +6568,7 @@
       "source": "M:Booking.Infrastructure.ReadModels.OccupancyReport.Booked",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Booking.Infrastructure.ReadModels.ReservationReadModel.Load",
@@ -6649,7 +6650,7 @@
       "source": "M:Booking.Infrastructure.ServiceCollectionExtensions.AddBooking(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
       "target": "T:Booking.Infrastructure.Caching.CacheKind",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Booking.Infrastructure.ServiceCollectionExtensions.AddBooking(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
@@ -6759,7 +6760,7 @@
       "source": "M:Booking.Infrastructure.Services.AvailabilityService.IsFree(System.String)",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Booking.Infrastructure.Services.PricingService.Quote(System.Int32)",
@@ -6792,6 +6793,13 @@
       "kind": "calls",
       "weight": 1,
       "line": 23
+    },
+    {
+      "source": "M:Booking.Infrastructure.Services.ReservationService.Book(System.String,System.String,System.Int32)",
+      "target": "M:Booking.Domain.Reservations.Reservation.#ctor(Booking.Domain.Reservations.ReservationId,System.String,System.String,System.Int32)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 18
     },
     {
       "source": "M:Booking.Infrastructure.Services.ReservationService.Book(System.String,System.String,System.Int32)",
@@ -6942,7 +6950,7 @@
       "source": "P:Booking.Domain.Reservations.Reservation.Status",
       "target": "T:Booking.Domain.Reservations.ReservationStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "P:Booking.Infrastructure.Compat.LegacyClockAdapter.UtcNow",
@@ -7164,7 +7172,7 @@
       "source": "T:Booking.Infrastructure.Services.ReservationService",
       "target": "T:Booking.Infrastructure.Caching.CacheKind",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "T:Booking.Infrastructure.Time.FixedClock",

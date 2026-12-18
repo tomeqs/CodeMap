@@ -44,13 +44,13 @@
     "members": 154,
     "packages": 2,
     "externalTypes": 0,
-    "edges": 423,
+    "edges": 444,
     "files": 29,
     "lines": 809,
     "cycles": 4,
     "edges.holds": 36,
     "edges.implements": 23,
-    "edges.calls": 37,
+    "edges.calls": 58,
     "edges.uses": 56,
     "edges.accesses": 142,
     "edges.returns": 19,
@@ -528,7 +528,7 @@
       "modifiers": [
         "partial"
       ],
-      "signature": "public class Program",
+      "signature": "public partial class Program",
       "location": {
         "file": "src/Shop.Api/Program.cs",
         "line": 1,
@@ -3045,7 +3045,7 @@
       },
       "metrics": {
         "complexity": 7,
-        "fanOut": 10,
+        "fanOut": 11,
         "loc": 32,
         "parameters": 2
       }
@@ -3115,6 +3115,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 1,
         "loc": 5,
         "parameters": 2
       }
@@ -3330,6 +3331,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 2,
         "loc": 5,
         "parameters": 2
       }
@@ -3352,7 +3354,7 @@
       "metrics": {
         "complexity": 11,
         "fanIn": 3,
-        "fanOut": 3,
+        "fanOut": 4,
         "loc": 26,
         "parameters": 3
       }
@@ -3399,6 +3401,8 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 3,
+        "fanOut": 1,
         "loc": 6,
         "parameters": 4
       }
@@ -3461,6 +3465,8 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 2,
+        "fanOut": 1,
         "loc": 3,
         "parameters": 1
       }
@@ -3546,6 +3552,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 2,
         "loc": 1,
         "parameters": 1
       }
@@ -3690,6 +3697,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 2,
         "fanOut": 1,
         "loc": 5,
         "parameters": 2
@@ -3715,6 +3723,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 2,
         "loc": 1,
         "parameters": 2
       }
@@ -3736,6 +3745,8 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 3,
+        "fanOut": 1,
         "loc": 5,
         "parameters": 3
       }
@@ -3779,7 +3790,7 @@
       },
       "metrics": {
         "complexity": 1,
-        "fanOut": 1,
+        "fanOut": 2,
         "loc": 2,
         "parameters": 1
       }
@@ -3884,7 +3895,8 @@
       },
       "metrics": {
         "complexity": 1,
-        "fanOut": 1,
+        "fanIn": 3,
+        "fanOut": 2,
         "loc": 6,
         "parameters": 3
       }
@@ -3907,7 +3919,7 @@
       "metrics": {
         "complexity": 5,
         "fanIn": 3,
-        "fanOut": 1,
+        "fanOut": 2,
         "loc": 15,
         "parameters": 2
       }
@@ -3994,6 +4006,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanIn": 1,
         "loc": 5,
         "parameters": 2
       }
@@ -4169,6 +4182,7 @@
       "metrics": {
         "complexity": 1,
         "fanIn": 1,
+        "fanOut": 2,
         "loc": 9
       }
     },
@@ -4325,6 +4339,7 @@
       "metrics": {
         "complexity": 1,
         "fanIn": 1,
+        "fanOut": 1,
         "loc": 20,
         "parameters": 1
       }
@@ -4353,7 +4368,7 @@
       ],
       "metrics": {
         "complexity": 1,
-        "fanOut": 2,
+        "fanOut": 6,
         "loc": 12,
         "parameters": 2
       }
@@ -4381,7 +4396,7 @@
       ],
       "metrics": {
         "complexity": 1,
-        "fanOut": 2,
+        "fanOut": 6,
         "loc": 12
       }
     },
@@ -5268,7 +5283,7 @@
       },
       "metrics": {
         "complexity": 1,
-        "fanOut": 1,
+        "fanOut": 2,
         "loc": 1
       }
     },
@@ -5408,6 +5423,7 @@
       },
       "metrics": {
         "complexity": 1,
+        "fanOut": 1,
         "loc": 1
       }
     },
@@ -6212,6 +6228,13 @@
     },
     {
       "source": "M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)",
+      "target": "M:Shop.Domain.Orders.Order.#ctor(System.Guid,Shop.Domain.Customers.Customer,System.String)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 36
+    },
+    {
+      "source": "M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)",
       "target": "M:Shop.Domain.Orders.Order.AddLine(Shop.Domain.Catalog.Product,System.Int32)",
       "kind": "calls",
       "weight": 1,
@@ -6436,7 +6459,7 @@
       "source": "M:Shop.Application.Pricing.DiscountPolicies.Describe(Shop.Domain.Orders.Order)",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Application.Pricing.DiscountPolicies.Preview(Shop.Domain.Orders.Order)",
@@ -6521,7 +6544,7 @@
       "source": "M:Shop.Application.Pricing.LoyaltyDiscount.AppliesTo(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer)",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Application.Pricing.LoyaltyDiscount.DiscountFor(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer)",
@@ -6551,7 +6574,7 @@
       "source": "M:Shop.Application.Pricing.LoyaltyDiscount.DiscountFor(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer)",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Application.Pricing.PricingCalculator.#ctor(System.Collections.Generic.IEnumerable{Shop.Application.Pricing.DiscountPolicy},Shop.Application.Abstractions.IClock)",
@@ -6654,6 +6677,13 @@
     },
     {
       "source": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
+      "target": "M:Shop.Domain.Common.Money.op_Multiply(Shop.Domain.Common.Money,System.Decimal)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 45
+    },
+    {
+      "source": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
       "target": "T:Shop.Domain.Common.Money",
       "kind": "returns",
       "weight": 1
@@ -6662,13 +6692,13 @@
       "source": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
       "target": "T:Shop.Domain.Catalog.ProductCategory",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 4
+      "weight": 2
     },
     {
       "source": "M:Shop.Domain.Catalog.Product.#ctor(System.Guid,System.String,Shop.Domain.Common.Money,Shop.Domain.Catalog.ProductCategory)",
@@ -6687,6 +6717,13 @@
       "target": "P:Shop.Domain.Catalog.Product.Price",
       "kind": "accesses",
       "weight": 1
+    },
+    {
+      "source": "M:Shop.Domain.Catalog.Product.#ctor(System.Guid,System.String,Shop.Domain.Common.Money,Shop.Domain.Catalog.ProductCategory)",
+      "target": "M:Shop.Domain.Common.Entity.#ctor(System.Guid)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 7
     },
     {
       "source": "M:Shop.Domain.Catalog.Product.ChangePrice(Shop.Domain.Common.Money)",
@@ -6717,6 +6754,13 @@
       "target": "P:Shop.Domain.Catalog.Product.IsDiscontinued",
       "kind": "accesses",
       "weight": 1
+    },
+    {
+      "source": "M:Shop.Domain.Common.AggregateRoot.#ctor(System.Guid)",
+      "target": "M:Shop.Domain.Common.Entity.#ctor(System.Guid)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 8
     },
     {
       "source": "M:Shop.Domain.Common.AggregateRoot.ClearEvents",
@@ -6822,6 +6866,13 @@
       "weight": 1
     },
     {
+      "source": "M:Shop.Domain.Customers.Customer.#ctor(System.Guid,System.String,Shop.Domain.Customers.CustomerTier)",
+      "target": "M:Shop.Domain.Common.AggregateRoot.#ctor(System.Guid)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 10
+    },
+    {
       "source": "M:Shop.Domain.Customers.Customer.Attach(Shop.Domain.Orders.Order)",
       "target": "T:Shop.Domain.Orders.Order",
       "kind": "accepts",
@@ -6860,6 +6911,13 @@
     },
     {
       "source": "M:Shop.Domain.Customers.Customer.LifetimeValue(System.String)",
+      "target": "M:Shop.Domain.Common.Money.op_Addition(Shop.Domain.Common.Money,Shop.Domain.Common.Money)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 23
+    },
+    {
+      "source": "M:Shop.Domain.Customers.Customer.LifetimeValue(System.String)",
       "target": "T:Shop.Domain.Common.Money",
       "kind": "returns",
       "weight": 1
@@ -6874,7 +6932,7 @@
       "source": "M:Shop.Domain.Customers.Customer.LifetimeValue(System.String)",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Domain.Customers.Customer.Promote",
@@ -6886,7 +6944,7 @@
       "source": "M:Shop.Domain.Customers.Customer.Promote",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 8
+      "weight": 4
     },
     {
       "source": "M:Shop.Domain.Orders.IOrderRepository.AddAsync(Shop.Domain.Orders.Order,System.Threading.CancellationToken)",
@@ -6917,6 +6975,13 @@
       "target": "P:Shop.Domain.Orders.Order.Customer",
       "kind": "accesses",
       "weight": 1
+    },
+    {
+      "source": "M:Shop.Domain.Orders.Order.#ctor(System.Guid,Shop.Domain.Customers.Customer,System.String)",
+      "target": "M:Shop.Domain.Common.AggregateRoot.#ctor(System.Guid)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 12
     },
     {
       "source": "M:Shop.Domain.Orders.Order.#ctor(System.Guid,Shop.Domain.Customers.Customer,System.String)",
@@ -6969,6 +7034,13 @@
     },
     {
       "source": "M:Shop.Domain.Orders.Order.AddLine(Shop.Domain.Catalog.Product,System.Int32)",
+      "target": "M:Shop.Domain.Orders.OrderLine.#ctor(Shop.Domain.Catalog.Product,System.Int32)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 38
+    },
+    {
+      "source": "M:Shop.Domain.Orders.Order.AddLine(Shop.Domain.Catalog.Product,System.Int32)",
       "target": "M:Shop.Domain.Orders.OrderLine.Increase(System.Int32)",
       "kind": "calls",
       "weight": 1,
@@ -6991,7 +7063,7 @@
       "source": "M:Shop.Domain.Orders.Order.AddLine(Shop.Domain.Catalog.Product,System.Int32)",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Domain.Orders.Order.Cancel(System.String)",
@@ -7029,7 +7101,7 @@
       "source": "M:Shop.Domain.Orders.Order.Cancel(System.String)",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 8
+      "weight": 4
     },
     {
       "source": "M:Shop.Domain.Orders.Order.MarkPaid",
@@ -7047,7 +7119,7 @@
       "source": "M:Shop.Domain.Orders.Order.MarkPaid",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 4
+      "weight": 2
     },
     {
       "source": "M:Shop.Domain.Orders.Order.Place",
@@ -7097,7 +7169,7 @@
       "source": "M:Shop.Domain.Orders.Order.Place",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Domain.Orders.OrderLine.#ctor(Shop.Domain.Catalog.Product,System.Int32)",
@@ -7254,6 +7326,20 @@
     },
     {
       "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Seed",
+      "target": "M:Shop.Domain.Catalog.Product.#ctor(System.Guid,System.String,Shop.Domain.Common.Money,Shop.Domain.Catalog.ProductCategory)",
+      "kind": "calls",
+      "weight": 2,
+      "line": 26
+    },
+    {
+      "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Seed",
+      "target": "M:Shop.Domain.Customers.Customer.#ctor(System.Guid,System.String,Shop.Domain.Customers.CustomerTier)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 30
+    },
+    {
+      "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Seed",
       "target": "T:Shop.Domain.Catalog.Product",
       "kind": "instantiates",
       "weight": 2,
@@ -7277,13 +7363,13 @@
       "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Seed",
       "target": "T:Shop.Domain.Catalog.ProductCategory",
       "kind": "uses",
-      "weight": 4
+      "weight": 2
     },
     {
       "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Seed",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Infrastructure.Persistence.InMemoryCatalog.Shop#Application#Orders#ICustomerDirectory#GetAsync(System.Guid,System.Threading.CancellationToken)",
@@ -7402,6 +7488,13 @@
     },
     {
       "source": "M:Shop.Infrastructure.ServiceCollectionExtensions.AddShop(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
+      "target": "M:Shop.Application.Pricing.CategoryDiscount.#ctor(Shop.Domain.Catalog.ProductCategory,System.Decimal)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 30
+    },
+    {
+      "source": "M:Shop.Infrastructure.ServiceCollectionExtensions.AddShop(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
       "target": "T:Shop.Application.Pricing.CategoryDiscount",
       "kind": "instantiates",
       "weight": 1,
@@ -7502,7 +7595,7 @@
       "source": "M:Shop.Infrastructure.ServiceCollectionExtensions.AddShop(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
       "target": "T:Shop.Domain.Catalog.ProductCategory",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Infrastructure.ServiceCollectionExtensions.AddShop(Microsoft.Extensions.DependencyInjection.IServiceCollection)",
@@ -7560,10 +7653,38 @@
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
+      "target": "M:Shop.Application.Pricing.PricingCalculator.#ctor(System.Collections.Generic.IEnumerable{Shop.Application.Pricing.DiscountPolicy},Shop.Application.Abstractions.IClock)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 38
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
       "target": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
       "kind": "calls",
       "weight": 1,
       "line": 40
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
+      "target": "M:Shop.Domain.Catalog.Product.#ctor(System.Guid,System.String,Shop.Domain.Common.Money,Shop.Domain.Catalog.ProductCategory)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 37
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
+      "target": "M:Shop.Domain.Customers.Customer.#ctor(System.Guid,System.String,Shop.Domain.Customers.CustomerTier)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 35
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
+      "target": "M:Shop.Domain.Orders.Order.#ctor(System.Guid,Shop.Domain.Customers.Customer,System.String)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 36
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
@@ -7624,13 +7745,13 @@
       "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
       "target": "T:Shop.Domain.Catalog.ProductCategory",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Coupons_are_applied(System.String,System.Decimal)",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
@@ -7640,10 +7761,38 @@
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
+      "target": "M:Shop.Application.Pricing.PricingCalculator.#ctor(System.Collections.Generic.IEnumerable{Shop.Application.Pricing.DiscountPolicy},Shop.Application.Abstractions.IClock)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 23
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
       "target": "M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String)",
       "kind": "calls",
       "weight": 1,
       "line": 25
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
+      "target": "M:Shop.Domain.Catalog.Product.#ctor(System.Guid,System.String,Shop.Domain.Common.Money,Shop.Domain.Catalog.ProductCategory)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 22
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
+      "target": "M:Shop.Domain.Customers.Customer.#ctor(System.Guid,System.String,Shop.Domain.Customers.CustomerTier)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 20
+    },
+    {
+      "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
+      "target": "M:Shop.Domain.Orders.Order.#ctor(System.Guid,Shop.Domain.Customers.Customer,System.String)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 21
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
@@ -7711,13 +7860,13 @@
       "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
       "target": "T:Shop.Domain.Catalog.ProductCategory",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "M:Shop.Tests.PricingCalculatorTests.Gold_customers_get_loyalty_discount",
       "target": "T:Shop.Domain.Customers.CustomerTier",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "P:Shop.Application.Orders.PlaceOrderCommand.Items",
@@ -7819,7 +7968,7 @@
       "source": "P:Shop.Domain.Orders.Order.Status",
       "target": "T:Shop.Domain.Orders.OrderStatus",
       "kind": "uses",
-      "weight": 2
+      "weight": 1
     },
     {
       "source": "P:Shop.Domain.Orders.Order.Total",
@@ -7842,6 +7991,13 @@
     {
       "source": "P:Shop.Domain.Orders.Order.Total",
       "target": "M:Shop.Domain.Common.Money.Zero(System.String)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 23
+    },
+    {
+      "source": "P:Shop.Domain.Orders.Order.Total",
+      "target": "M:Shop.Domain.Common.Money.op_Addition(Shop.Domain.Common.Money,Shop.Domain.Common.Money)",
       "kind": "calls",
       "weight": 1,
       "line": 23
@@ -7887,6 +8043,13 @@
       "target": "P:Shop.Domain.Orders.OrderLine.Quantity",
       "kind": "accesses",
       "weight": 1
+    },
+    {
+      "source": "P:Shop.Domain.Orders.OrderLine.Total",
+      "target": "M:Shop.Domain.Common.Money.op_Multiply(Shop.Domain.Common.Money,System.Decimal)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 81
     },
     {
       "source": "P:Shop.Domain.Orders.OrderLine.Total",

@@ -248,6 +248,8 @@ dotnet publish src/CodeMap.Cli -c Release -r win-x64 -o dist/win-x64     # or li
    * creates the GitHub release.
 3. With the secrets `NUGET_API_KEY`, `VSCE_PAT` and `OVSX_PAT` it also publishes to NuGet, the VS Code Marketplace and
    Open VSX.
+4. If a store step fails (e.g. an expired key), fix the secret and re-run the failed jobs. The GitHub release that is
+   already published stays as it is, and stores that already have the version skip it.
 
 Without a version, the files only go to the run's artifacts.
 

@@ -124,6 +124,9 @@ każdego mają swój `language`.
 
 * symbole C# używają **documentation comment ID**, tych samych co w plikach XML docs:
   `T:Ns.Type`, `T:Ns.Generic`1`, `M:Ns.Type.Method(System.Int32)`, `M:Ns.Type.#ctor`, `P:Ns.Type.Prop`, `F:Ns.Type._field`, `E:Ns.Type.Changed`;
+* typy `file` (widoczne tylko w swoim pliku) mają po nazwie typu `~` i nazwę pliku bez rozszerzenia, tak samo ich
+  składowe i typy zagnieżdżone: `T:Ns.Helper~FileB`, `M:Ns.Helper~FileB.Go`, `T:Ns.Helper~FileB.Inner`; dwa
+  `file class Helper` z różnych plików są więc różnymi węzłami;
 * gdy ten sam ID występuje w dwóch assembly, kolejne dostają sufiks `@NazwaAssembly`;
 * projekty: `project:<Nazwa>`; namespace’y: `namespace:<Projekt>/<Namespace>` (namespace globalny to `(global)`);
 * paczki: `package:<Id>`; assembly zewnętrzne: `assembly:<Nazwa>`.

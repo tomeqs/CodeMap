@@ -45,9 +45,43 @@ internal sealed class MsBuildEvaluation
     {
         var documents = new Dictionary<string, XDocument?>(StringComparer.OrdinalIgnoreCase);
         var first = Run(projectFile, documents, defaults, null);
-        var targetFramework = first.Property("TargetFramework")
-                              ?? first.Property("TargetFrameworks")?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        var targetFramework = first.Property("TargetFramework") ?? NewestTargetFramework(first.Property("TargetFrameworks"));
         return targetFramework == null || targetFramework.Contains("$(") ? first : Run(projectFile, documents, defaults, targetFramework);
+    }
+
+    /// <summary>
+    /// The framework a multi-targeted project is read for: the newest .NET, then .NET Core, .NET Standard, .NET Framework
+    /// (net8.0 out of <c>netstandard2.0;net48;net8.0</c>). Among equals, and for frameworks of other kinds, the first listed.
+    /// </summary>
+    internal static string? NewestTargetFramework(string? frameworks)
+    {
+        string? best = null;
+        (int Family, Version Version) bestRank = default;
+        foreach (var framework in (frameworks ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var rank = Rank(framework);
+            if (best != null && (rank.Family < bestRank.Family || rank.Family == bestRank.Family && rank.Version <= bestRank.Version)) continue;
+            (best, bestRank) = (framework, rank);
+        }
+
+        return best;
+
+        static (int Family, Version Version) Rank(string framework)
+        {
+            var match = Regex.Match(framework, @"^(?<name>net|netcoreapp|netstandard)(?<version>\d+(\.\d+)*)(-.*)?$", RegexOptions.IgnoreCase);
+            if (!match.Success) return (0, new Version(0, 0));
+            var digits = match.Groups["version"].Value;
+            var name = match.Groups["name"].Value.ToLowerInvariant();
+            // net48, net472: .NET Framework versions are written without dots, a digit a part.
+            if (name == "net" && !digits.Contains('.')) return (1, new Version(string.Join('.', digits.ToCharArray()) + (digits.Length == 1 ? ".0" : "")));
+            var version = Version.TryParse(digits.Contains('.') ? digits : digits + ".0", out var parsed) ? parsed : new Version(0, 0);
+            return name switch
+            {
+                "net" => (4, version),
+                "netcoreapp" => (3, version),
+                _ => (2, version),
+            };
+        }
     }
 
     private static MsBuildEvaluation Run(string projectFile, Dictionary<string, XDocument?> documents, IReadOnlyDictionary<string, string>? defaults, string? targetFramework)
