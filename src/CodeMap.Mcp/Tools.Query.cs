@@ -166,7 +166,7 @@ internal static partial class Tools
             var full = call.Choice("detail", "brief", "brief", "full") == "full";
             return new
             {
-                health = new { report.Score.Score, report.Score.Grade, report.Score.Summary },
+                health = Answers.ScoreLine(report.Score),
                 total = list.Count,
                 bySeverity = list.GroupBy(f => f.Severity).ToDictionary(g => g.Key, g => g.Count()),
                 items = list.Skip(start).Take(limit).Select(f => full ? (object)f : Answers.Brief(f)).ToList(),
@@ -209,7 +209,7 @@ internal static partial class Tools
                 origin = s.Origin,
                 analyzedAt = s.At.ToString("u", System.Globalization.CultureInfo.InvariantCulture),
                 types = s.Graph.Stats.GetValueOrDefault("types"),
-                score = s.Findings.Score.Score,
+                score = s.Findings.Score.Empty ? (int?)null : s.Findings.Score.Score,
                 findings = s.Findings.Findings.Count,
             };
 

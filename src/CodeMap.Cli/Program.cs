@@ -287,7 +287,7 @@ internal static class Cli
         CodeGraph graph;
         if (options.Export)
         {
-            graph = JsonExporter.Read(options.Input);
+            graph = JsonExporter.ReadMap(options.Input); // any other JSON file would export as an empty map
             Log($"Loaded {graph.Nodes.Count} nodes, {graph.Edges.Count} edges from {options.Input}");
         }
         else
@@ -469,9 +469,16 @@ internal static class Cli
     {
         try
         {
-            if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-            else if (OperatingSystem.IsMacOS()) Process.Start("open", path);
-            else Process.Start(new ProcessStartInfo("xdg-open", path) { RedirectStandardError = true, RedirectStandardOutput = true });
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                return;
+            }
+
+            // By its full path: started by name, the program is looked for in the current folder (often the analyzed code) first.
+            var name = OperatingSystem.IsMacOS() ? "open" : "xdg-open";
+            var opener = ProgramPath.Find(name) ?? throw new InvalidOperationException($"{name} was not found on the PATH.");
+            Process.Start(new ProcessStartInfo(opener, new[] { path }) { RedirectStandardError = true, RedirectStandardOutput = true });
         }
         catch (Exception ex)
         {

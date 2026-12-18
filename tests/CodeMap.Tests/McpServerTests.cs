@@ -447,6 +447,99 @@ public sealed class McpServerTests
         Assert.Equal("", captured.ToString());
     }
 
+    [NodeFact(typescript: true)]
+    public async Task Analyze_reads_a_package_json_or_tsconfig_json_as_code_not_as_a_saved_map()
+    {
+        using var ws = new TestWorkspace()
+            .File("package.json", """{ "name": "shop-web", "version": "1.0.0" }""")
+            .File("tsconfig.json", """{ "compilerOptions": { "strict": true }, "include": ["src"] }""")
+            .File("src/price.ts", "export class Price { constructor(readonly amount: number) {} }\n")
+            .File("src/cart.ts", "import { Price } from './price';\nexport class Cart { total = new Price(0); }\n");
+        await using var c = await Connection.OpenAsync(new CodeMapMcpOptions { Analyzer = new AnalyzerOptions { Git = false }, Watch = false, Registry = () => BookingSampleTests.Registry });
+
+        // Both end in .json, and both are what the TypeScript analyzer takes as a project: the map is that of the folder.
+        foreach (var input in new[] { "package.json", "tsconfig.json" })
+        {
+            var (json, text, error) = await c.CallAsync("analyze", new { path = Path.Combine(ws.Root, input), waitSeconds = 120 });
+            Assert.False(error, text);
+            Assert.Equal("done", json.GetProperty("status").GetString());
+            Assert.Equal(new[] { "typescript" }, json.GetProperty("map").GetProperty("languages").EnumerateArray().Select(l => l.GetString()));
+            Assert.Equal(2, json.GetProperty("stats").GetProperty("types").GetInt32());
+            Assert.InRange(json.GetProperty("health").GetProperty("score").GetInt32(), 1, 100);
+            Assert.Empty(json.GetProperty("warnings").EnumerateArray());
+
+            var (found, _, _) = await c.CallAsync("search_nodes", new { query = "Cart" });
+            Assert.Contains("Cart", found.GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task A_json_file_is_a_saved_map_only_when_it_reads_as_one()
+    {
+        using var ws = new TestWorkspace().Project("App").File("App/A.cs", "namespace App; public class A { public B? Other; } public class B { }");
+        var graph = ws.Analyze();
+        ws.File("out/app.codemap.json", JsonExporter.Serialize(graph));
+
+        // The same map under another name, with "format" as its last key: still a map.
+        var keys = System.Text.Json.Nodes.JsonNode.Parse(JsonExporter.Serialize(graph))!.AsObject();
+        var format = keys["format"]!.DeepClone();
+        keys.Remove("format");
+        keys.Add("format", format);
+        ws.File("out/renamed.json", keys.ToJsonString());
+        ws.File("out/settings.json", """{ "name": "settings", "nodes": [], "version": "1.0.0" }""");
+        ws.File("out/broken.codemap.json", """{ "name": "not a map" }""");
+        ws.File("out/future.codemap.json", """{ "format": "codemap", "version": "2.0" }""");
+
+        await using var c = await Connection.OpenAsync(new CodeMapMcpOptions { Analyzer = new AnalyzerOptions { Git = false }, Watch = false, Registry = () => LanguageRegistry.BuiltIn, Root = ws.Root });
+        foreach (var map in new[] { "out/app.codemap.json", "out/renamed.json" })
+        {
+            var (json, text, error) = await c.CallAsync("analyze", new { path = map, waitSeconds = 120 });
+            Assert.False(error, text);
+            Assert.Equal(2, json.GetProperty("stats").GetProperty("types").GetInt32());
+        }
+
+        // Any other JSON file used to load as a map with no nodes and a health of 100 (A).
+        var (_, message, failed) = await c.CallAsync("analyze", new { path = "out/settings.json", waitSeconds = 120 });
+        Assert.True(failed);
+        Assert.Contains("'settings.json' is not a CodeMap map", message);
+        Assert.Contains("analyze takes a folder, a saved map (.codemap.json) or one of: a .sln", message);
+
+        (_, message, failed) = await c.CallAsync("analyze", new { path = "out/broken.codemap.json", waitSeconds = 120 });
+        Assert.True(failed);
+        Assert.Contains("'broken.codemap.json' is not a CodeMap map", message);
+
+        (_, message, failed) = await c.CallAsync("analyze", new { path = "out/future.codemap.json", waitSeconds = 120 });
+        Assert.True(failed);
+        Assert.Contains("format version 2.0; this CodeMap reads 1.x", message);
+
+        // The same file named as the graph of another tool.
+        (_, message, failed) = await c.CallAsync("overview", new { graph = "out/settings.json" });
+        Assert.True(failed);
+        Assert.Contains("'settings.json' is not a CodeMap map", message);
+        var (overview, _, ok) = await c.CallAsync("overview", new { graph = "out/renamed.json" });
+        Assert.False(ok);
+        Assert.Equal(2, overview.GetProperty("map").GetProperty("stats").GetProperty("types").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_map_without_code_says_so_instead_of_scoring_100()
+    {
+        using var ws = new TestWorkspace().Project("App"); // a project file and no sources
+        await using var c = await Connection.OpenAsync();
+
+        var (json, text, error) = await c.CallAsync("analyze", new { path = ws.Root, waitSeconds = 120 });
+        Assert.False(error, text);
+        var health = json.GetProperty("health");
+        Assert.Equal("Nothing to score: the map has no types.", health.GetProperty("summary").GetString());
+        Assert.False(health.TryGetProperty("score", out _));
+        Assert.False(health.TryGetProperty("grade", out _));
+        Assert.Contains(json.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.StartsWith("The map is empty: no code was found in ", StringComparison.Ordinal));
+
+        var (findings, _, _) = await c.CallAsync("list_findings");
+        Assert.Equal("Nothing to score: the map has no types.", findings.GetProperty("health").GetProperty("summary").GetString());
+        Assert.False(findings.GetProperty("health").TryGetProperty("score", out _));
+    }
+
     [Fact]
     public async Task Bad_arguments_are_tool_errors_with_a_hint()
     {

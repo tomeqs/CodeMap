@@ -26,13 +26,79 @@ class RealWorldTest(unittest.TestCase):
             self.assertTrue(result.has("py:project:lib", "packageReference", "py:pypi:pydantic"))  # declared in requirements/extras/
 
     def test_pytest_testpaths_are_test_code(self):
-        # Celery keeps its tests in t/, which pyproject's [tool.pytest.ini_options] names.
+        # Celery keeps its tests in t/, which pyproject's [tool.pytest.ini_options] names. The folder holds tests
+        # and a few helpers without a test name: all of it is test code.
         with Workspace({
             "pyproject.toml": '[project]\nname = "p"\n[tool.pytest.ini_options]\ntestpaths = ["t/unit"]\n',
             "p/core.py": "def f(): pass\n",
+            "t/__init__.py": "",
+            "t/unit/__init__.py": "",
+            "t/unit/conftest.py": "import pytest\n",
             "t/unit/app.py": "from p.core import f\n\ndef check(): f()\n",
+            "t/unit/test_core.py": "from t.unit.app import check\n\ndef test_core(): check()\n",
+            "t/unit/test_more.py": "def test_more(): pass\n",
+            "t/unit/worker/test_loops.py": "def test_loops(): pass\n",
         }) as ws:
-            self.assertIn("test", tags(ws.analyze(), "t/unit/app.py"))
+            result = ws.analyze()
+            for file in ("t/unit/app.py", "t/unit/test_core.py", "t/unit/worker/test_loops.py"):
+                self.assertIn("test", tags(result, file))
+            self.assertNotIn("test", tags(result, "p/core.py"))
+
+    def test_pytest_testpaths_that_name_the_package_do_not_make_it_test_code(self):
+        # scikit-learn: `testpaths = sklearn`, because the doctests and the tests/ folders are inside the package.
+        files = {
+            "pyproject.toml": '[project]\nname = "scikit-learn"\n[tool.pytest.ini_options]\naddopts = "--doctest-modules"\ntestpaths = ["sklearn"]\n',
+            "sklearn/__init__.py": "from sklearn.base import BaseEstimator\n",
+            "sklearn/conftest.py": "import pytest\n",
+            "sklearn/base.py": "class BaseEstimator:\n    def fit(self): return self\n",
+            "sklearn/linear_model/__init__.py": "from sklearn.linear_model._ridge import Ridge\n",
+            "sklearn/linear_model/_ridge.py": "from sklearn.base import BaseEstimator\n\n\nclass Ridge(BaseEstimator):\n    pass\n",
+            "sklearn/linear_model/tests/__init__.py": "",
+            "sklearn/linear_model/tests/test_ridge.py": "from sklearn.linear_model import Ridge\n\ndef test_fit():\n    Ridge().fit()\n",
+            "sklearn/utils/estimator_checks.py": "def check_estimator(e): e.fit()\n",
+        }
+        with Workspace(files) as ws:
+            result = ws.analyze()
+            for code in ("sklearn/base.py", "sklearn/base.py#BaseEstimator", "sklearn/linear_model/_ridge.py#Ridge", "sklearn/utils/estimator_checks.py"):
+                self.assertNotIn("test", tags(result, code), code)
+            for test in ("sklearn/linear_model/tests/test_ridge.py", "sklearn/conftest.py"):
+                self.assertIn("test", tags(result, test), test)
+            self.assertNotIn("test-project", tags(result, "py:project:scikit-learn"))
+
+            # Without tests the library is still there.
+            without = ws.analyze(includeTests=False)
+            self.assertIsNotNone(without.find("sklearn/linear_model/_ridge.py#Ridge"))
+            self.assertIsNone(without.find("sklearn/linear_model/tests/test_ridge.py"))
+            self.assertIn("3 test file(s) were left out.", without.warnings)  # the test, its __init__.py, conftest.py
+
+    def test_what_makes_a_testpaths_folder_a_test_folder(self):
+        def code_in(config: dict[str, str], files: list[str], name: str = "service") -> list[str]:
+            """The files that are not test code."""
+            project = {"pyproject.toml": f'[project]\nname = "{name}"\n'}
+            with Workspace({**project, **config, **{f: "VALUE = 1\n" for f in files}}) as ws:
+                result = ws.analyze()
+                return [f for f in files if "test" not in tags(result, f)]
+
+        def ini(testpaths: str, more: str = "") -> dict[str, str]:
+            return {"pytest.ini": f"[pytest]\ntestpaths = {testpaths}\n{more}"}
+
+        # Tests beside the code, one per module: the folder is the code.
+        self.assertEqual(code_in(ini("app"), ["app/a.py", "app/a_test.py", "app/b.py", "app/b_test.py"]), ["app/a.py", "app/b.py"])
+        # A docs folder named for its doctests, with a conftest.py.
+        self.assertEqual(code_in(ini("docs tests"), ["docs/conf.py", "docs/conftest.py", "docs/examples/quickstart.py", "tests/helpers.py"]), ["docs/conf.py", "docs/examples/quickstart.py"])
+        # A folder of tests under another name; ./ and a trailing / are how people write it.
+        self.assertEqual(code_in(ini("./checks/"), ["checks/test_a.py", "checks/test_b.py", "checks/support.py", "lib.py"]), ["lib.py"])
+        # The project's own names for test files (python_files).
+        files = ["suite/check_a.py", "suite/check_b.py", "suite/support.py"]
+        self.assertEqual(code_in(ini("suite", "python_files = check_*.py\n"), files), [])
+        self.assertEqual(code_in(ini("suite"), files), files)
+        self.assertEqual(code_in({"setup.cfg": "[tool:pytest]\ntestpaths = suite\npython_files = check_*.py\n"}, files), [])
+        # Never the folder named like the project, nor a source root, whatever is in them.
+        files = ["tools/test_a.py", "tools/test_b.py", "tools/run.py"]
+        self.assertEqual(code_in(ini("tools"), files, name="tools"), ["tools/run.py"])
+        self.assertEqual(code_in(ini("tools"), files), [])
+        files = ["src/test_a.py", "src/test_b.py", "src/run.py"]
+        self.assertEqual(code_in(ini("src"), files), ["src/run.py"])
 
     def test_configuration_names_what_the_tool_loads(self):
         # Sphinx's extensions, a Celery config module: loaded by name, so used, and entry points.

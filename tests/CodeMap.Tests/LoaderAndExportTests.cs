@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using CodeMap.Analysis;
 using CodeMap.Export;
+using CodeMap.Insights;
 using CodeMap.Loading;
 using CodeMap.Model;
 
@@ -218,6 +219,58 @@ public class ExportTests
                 public class Repo { public List<string> All() => new() { "</script>" }; }
                 """);
         return ws.Analyze();
+    }
+
+    [Fact]
+    public void A_saved_map_is_read_strictly_and_other_json_is_refused()
+    {
+        using var ws = new TestWorkspace();
+        string Write(string name, string json) => Path.Combine(ws.File(name, json).Root, name);
+
+        var graph = Sample();
+        var back = JsonExporter.ReadMap(Write("map.codemap.json", JsonExporter.Serialize(graph)));
+        Assert.Equal(graph.Nodes.Count, back.Nodes.Count);
+        Assert.Equal("1.0", JsonExporter.ReadMap(Write("old.json", """{ "version": "1.0", "nodes": [], "format": "codemap" }""")).Version); // any key order
+
+        // Every property of the model has a default, so the plain reader takes all of these as empty maps.
+        Assert.Empty(JsonExporter.Read(Write("package.json", """{ "name": "web", "version": "1.0.0" }""")).Nodes);
+        var notMap = Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Path.Combine(ws.Root, "package.json")));
+        Assert.Equal("'package.json' is not a CodeMap map: it has no \"format\": \"codemap\".", notMap.Message);
+        Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("list.json", "[1, 2, 3]")));
+        Assert.StartsWith("'cut.json' is not a CodeMap map: it does not read as one (", Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("cut.json", """{ "format": "codemap", "nodes": ["""))).Message);
+        Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("null.json", "null")));
+        Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("empty.json", "{}")));
+        Assert.Contains("its \"format\" is \"geojson\", not \"codemap\"", Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("other.json", """{ "format": "geojson" }"""))).Message);
+        Assert.Contains("format version 2.0", Assert.Throws<InvalidDataException>(() => JsonExporter.ReadMap(Write("new.json", """{ "format": "codemap", "version": "2.0" }"""))).Message);
+    }
+
+    [Fact]
+    public void A_map_with_nothing_to_grade_gets_no_grade()
+    {
+        // No sources at all: the analysis says the map is empty.
+        using var empty = new TestWorkspace().Project("App");
+        var none = empty.Analyze();
+        Assert.Single(none.Analysis.Warnings, w => w.StartsWith("The map is empty: no code was found in ", StringComparison.Ordinal));
+        var score = FindingsAnalysis.Compute(none).Score;
+        Assert.True(score.Empty);
+        Assert.Equal("Nothing to score: the map has no types.", score.Summary);
+        var report = MarkdownReport.Export(none);
+        Assert.Contains("## Health: nothing to score", report);
+        Assert.DoesNotContain("100/100", report);
+
+        // Tests only: there are types, but the score counts none of them.
+        using var tests = new TestWorkspace().Project("App.Tests", extra: "<IsTestProject>true</IsTestProject>").File("App.Tests/OrderTests.cs", "namespace App.Tests; public class OrderTests { public void Works() { } }");
+        var onlyTests = tests.Analyze();
+        Assert.DoesNotContain(onlyTests.Analysis.Warnings, w => w.StartsWith("The map is empty", StringComparison.Ordinal));
+        score = FindingsAnalysis.Compute(onlyTests).Score;
+        Assert.True(score.Empty);
+        Assert.Equal("Nothing to score: the map has no types other than tests and generated code.", score.Summary);
+
+        // Code: a grade as before.
+        score = FindingsAnalysis.Compute(Sample()).Score;
+        Assert.False(score.Empty);
+        Assert.Matches(@"^\d+/100 \([A-E]\)", score.Summary);
+        Assert.Matches(@"## Health: \d+/100 \([A-E]\)", MarkdownReport.Export(Sample()));
     }
 
     [Fact]

@@ -41,7 +41,8 @@ class Project:
         self.roots: list[str] = []  # folders imports start from, most specific first
         self.problems: list[str] = []
         self.pyproject: dict = {}
-        self.test_paths: list[str] = []  # pytest's testpaths, relative to the project, with /
+        self.test_paths: list[str] = []  # pytest's testpaths, relative to the project, with /; discover() keeps the test folders
+        self.test_files: list[str] = []  # pytest's python_files: the names of test files, when the project sets them
         self.modules: list = []
 
     def add_dependency(self, name: str, spec: str = "", path: str | None = None) -> None:
@@ -79,10 +80,15 @@ def read_project(directory: str) -> Project:
 
 
 def _test_paths(project: Project) -> None:
-    """Where pytest looks for tests ([tool.pytest.ini_options], pytest.ini, setup.cfg, tox.ini): code there is test code."""
+    """Where pytest looks for tests and what it takes for a test file (`testpaths` and `python_files` in
+    [tool.pytest.ini_options], pytest.ini, setup.cfg, tox.ini). Which of the folders are test code is decided where
+    the project's files are known (discover)."""
+    def words(value) -> list[str]:
+        return value.split() if isinstance(value, str) else [p for p in value if isinstance(p, str)] if isinstance(value, list) else []
+
     options = ((project.pyproject.get("tool") or {}).get("pytest") or {}).get("ini_options") or {}
-    paths = options.get("testpaths")
-    found = paths.split() if isinstance(paths, str) else [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
+    found = words(options.get("testpaths"))
+    names = words(options.get("python_files"))
     for name, section in (("pytest.ini", "pytest"), ("setup.cfg", "tool:pytest"), ("tox.ini", "pytest")):
         path = os.path.join(project.dir, name)
         if found or not os.path.isfile(path):
@@ -92,9 +98,11 @@ def _test_paths(project: Project) -> None:
             with open(path, encoding="utf-8") as f:
                 config.read_file(f)
             found = config.get(section, "testpaths", fallback="").split()
+            names = config.get(section, "python_files", fallback="").split() if found else names
         except (OSError, configparser.Error, UnicodeDecodeError):
             continue
     project.test_paths = [p.strip("./").replace("\\", "/").rstrip("/") for p in found if p.strip("./")]
+    project.test_files = names
 
 
 def _manifest_of(reader) -> str:

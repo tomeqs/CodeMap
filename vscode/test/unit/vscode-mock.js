@@ -82,6 +82,7 @@ function createMock({ workspaceRoot, settings = {}, files = [] } = {}) {
   const createEmitter = new Emitter();
   const deleteEmitter = new Emitter();
   const renameEmitter = new Emitter();
+  const trustEmitter = new Emitter();
 
   const vscode = {
     Uri,
@@ -183,10 +184,11 @@ function createMock({ workspaceRoot, settings = {}, files = [] } = {}) {
       onDidCreateFiles: (listener) => createEmitter.event(listener),
       onDidDeleteFiles: (listener) => deleteEmitter.event(listener),
       onDidRenameFiles: (listener) => renameEmitter.event(listener),
+      onDidGrantWorkspaceTrust: (listener) => trustEmitter.event(listener),
     },
   };
 
-  return { vscode, log, saveEmitter, createEmitter, deleteEmitter, renameEmitter };
+  return { vscode, log, saveEmitter, createEmitter, deleteEmitter, renameEmitter, trustEmitter };
 }
 
 /** Makes `require('vscode')` return the mock for the code under test. */

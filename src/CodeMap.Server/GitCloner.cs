@@ -49,7 +49,10 @@ public static class GitCloner
 
     private static async Task<string> RunAsync(string workingDirectory, IEnumerable<string> args, Action<string> log, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo("git")
+        // By its full path: a program started by name is looked for in the current folder before the PATH.
+        // Nothing else is guarded here: these calls run in folders CodeMap cloned itself, with a configuration git wrote.
+        var git = CodeMap.Analysis.GitCommand.Executable ?? throw new InvalidOperationException("Could not start git. Is it installed and on PATH?");
+        var psi = new ProcessStartInfo(git)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,

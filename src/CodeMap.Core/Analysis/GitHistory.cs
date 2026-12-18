@@ -45,31 +45,61 @@ public sealed class GitHistory
     /// <summary>Files touched by each commit (by <see cref="Key"/>), newest first. Used for change coupling.</summary>
     public List<string[]> Commits { get; } = new();
 
+    /// <summary>
+    /// False when git could not count the changed lines (a partial clone, whose file contents CodeMap does not let
+    /// git download): commits, authors and dates are there, <see cref="FileStats.Churn"/> is not.
+    /// </summary>
+    public bool ChurnKnown { get; private set; } = true;
+
+    /// <summary>What the map should say about a history that was read in part or not at all; null when all is well.</summary>
+    public string? Warning { get; private set; }
+
     /// <summary>Returns null when <paramref name="directory"/> is not inside a git work tree or git is missing.</summary>
     public static GitHistory? Read(string directory, string? since, int maxCommits, Action<string>? log = null)
     {
-        var top = Run(directory, "rev-parse", "--show-toplevel")?.Trim();
+        var top = Run(directory, out _, "rev-parse", "--show-toplevel")?.Trim();
         if (string.IsNullOrEmpty(top)) return null;
 
         var history = new GitHistory
         {
-            Branch = Run(directory, "rev-parse", "--abbrev-ref", "HEAD")?.Trim(),
-            Head = Run(directory, "rev-parse", "HEAD")?.Trim(),
-            Shallow = Run(directory, "rev-parse", "--is-shallow-repository")?.Trim() == "true",
+            Branch = Run(directory, out _, "rev-parse", "--abbrev-ref", "HEAD")?.Trim(),
+            Head = Run(directory, out _, "rev-parse", "HEAD")?.Trim(),
+            Shallow = Run(directory, out _, "rev-parse", "--is-shallow-repository")?.Trim() == "true",
         };
 
-        var args = new List<string>
+        string[] Log(string files)
         {
-            // --relative: paths as seen from the analyzed folder (the way the map's locations are written).
-            "-c", "core.quotepath=off", "log", "--no-merges", "--no-renames", "--numstat", "--relative",
-            "--format=@@%H\t%an\t%at", "-n", maxCommits.ToString(CultureInfo.InvariantCulture),
-        };
-        if (!string.IsNullOrWhiteSpace(since)) args.Add("--since=" + since);
-        args.Add("--");
-        args.Add(".");
+            var args = new List<string>
+            {
+                // --relative: paths as seen from the analyzed folder (the way the map's locations are written).
+                "log", "--no-merges", "--no-renames", files, "--relative",
+                "--format=@@%H\t%an\t%at", "-n", maxCommits.ToString(CultureInfo.InvariantCulture),
+            };
+            if (!string.IsNullOrWhiteSpace(since)) args.Add("--since=" + since);
+            args.Add("--");
+            args.Add(".");
+            return args.ToArray();
+        }
 
-        var output = Run(directory, args.ToArray());
-        if (output == null) return history;
+        var output = Run(directory, out var error, Log("--numstat"));
+        if (output == null)
+        {
+            // A repository without a commit has no HEAD, and no history to miss.
+            if (string.IsNullOrEmpty(history.Head)) return history;
+
+            // Counting lines needs the contents of the files; their names need only the commits. A partial clone
+            // (git clone --filter=blob:none) has the second without the first, and git may not download here.
+            output = Run(directory, out var second, Log("--name-only"));
+            if (output == null)
+            {
+                history.Warning = $"The git history could not be read ({Reason(second ?? error)}): churn, hotspots and change coupling are left out.";
+                return history;
+            }
+
+            history.ChurnKnown = false;
+            history.Warning = "git could not count the changed lines: this is a partial clone (as git clone --filter=blob:none makes), and CodeMap does not let git download the missing file contents. "
+                + "Churn is left out; commits, authors, age, hotspots and change coupling are read from the history as usual.";
+        }
 
         string? author = null;
         long timestamp = 0;
@@ -93,8 +123,9 @@ public sealed class GitHistory
                 continue;
             }
 
-            var columns = line.Split('\t');
-            if (columns.Length < 3) continue;
+            // --numstat: "added<tab>deleted<tab>path"; --name-only: the path alone.
+            var columns = history.ChurnKnown ? line.Split('\t') : new[] { "", "", line };
+            if (columns.Length < 3 || columns[2].Trim().Length == 0) continue;
             var path = Key(columns[2].Trim());
             commitFiles.Add(path);
             if (!history.Files.TryGetValue(path, out var stats)) history.Files[path] = stats = new FileStats();
@@ -107,33 +138,34 @@ public sealed class GitHistory
         }
 
         EndCommit();
-        log?.Invoke($"git: {history.CommitCount} commits, {history.Files.Count} files");
+        log?.Invoke($"git: {history.CommitCount} commits, {history.Files.Count} files" + (history.ChurnKnown ? "" : " (without line counts)"));
         return history;
     }
 
-    private static string? Run(string directory, params string[] args)
+    /// <summary>What git said when it failed: the last line it wrote, shortened.</summary>
+    private static string Reason(string? error)
     {
+        var line = (error ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "";
+        if (line.Length == 0) return "git log failed";
+        return "git log: " + (line.Length > 200 ? line[..200] + "…" : line);
+    }
+
+    /// <summary>The output of a git command run in <paramref name="directory"/>, or null when it failed (<paramref name="error"/> has what it wrote then).</summary>
+    private static string? Run(string directory, out string? error, params string[] args)
+    {
+        error = null;
         try
         {
-            var psi = new ProcessStartInfo("git")
-            {
-                WorkingDirectory = directory,
-                // Its own (empty) stdin: under `codemap mcp` ours is the protocol pipe, and on Windows a child that
-                // inherits it blocks at startup until the client writes again (I/O on the pipe is serialized).
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in args) psi.ArgumentList.Add(arg);
+            if (GitCommand.Prepare(directory, args) is not { } psi) return null;
             using var process = Process.Start(psi);
             if (process == null) return null;
             process.StandardInput.Close();
             var stdout = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
             process.WaitForExit();
-            return process.ExitCode == 0 ? stdout.Result : null;
+            if (process.ExitCode == 0) return stdout.Result;
+            error = stderr.Result;
+            return null;
         }
         catch
         {

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.1
+
+- **Security: mapping a folder could run a program named by the folder's own git configuration.** Found by reviewing 0.6.0. CodeMap reads git history by running git in the analyzed folder, and git obeys that folder's `.git/config`; a setting there could make git start a program. A repository prepared by someone else (an unpacked archive, for instance) could so run its author's code when it was mapped.
+  - git is now started so that nothing in the folder's configuration starts a program or reaches the network, and by its full path: a file named `git` in the analyzed folder is never taken for it.
+  - In Restricted Mode (a workspace you have not trusted) the extension does not read git history. Churn, hotspots and change coupling appear once you trust the workspace.
+  - A partial clone (`git clone --filter=blob:none`) is no longer made to download file contents while its history is read. The map keeps commits, authors, age, hotspots and change coupling; churn is left out, and a warning says so.
+  - For code you do not trust at all, turn git history off (the `codemap.gitHistory` setting, `--no-git`): then git is not run.
+- **AI agents (MCP): `analyze` on a `package.json` or `tsconfig.json` gave an empty map rated 100 (A).** The file was read as a saved map. It is analyzed as code now, as a folder is. A JSON file that is not a saved map is refused with a message that says so, and a map without code has no grade ("nothing to score") in place of a perfect one.
+- **TypeScript: projects made by create-vite and create-vue.**
+  - Their `tsconfig.json` only refers to `tsconfig.app.json` and `tsconfig.node.json`, which hold the `@/` alias and `strict`. These are followed now. Before, imports through the alias made no edge, the imported files were listed as possibly unused, and the checks that need `strict` found nothing.
+  - A component imported through an alias (`import HomeView from '@/views/HomeView.vue'`; `.svelte` and `.astro` too) is an edge. Only relative imports of components were.
+  - An import through an alias that leads nowhere (an alias only the bundler knows, a missing file) is named in a warning. It used to be dropped without a word.
+- **Qt translation files are not read as TypeScript.** C++ projects keep their translations as XML in files named `.ts`. qBittorrent has 122 of them: mapping it took 58 s and 2.8 GB of memory, and takes 9 s and 0.3 GB now.
+- **Python: a package named in pytest's `testpaths` is not test code.** scikit-learn sets `testpaths = sklearn` (its doctests are in the package), so the whole library was tagged as tests and vanished from a map without tests. A `testpaths` folder is test code as a whole only when it is a folder of tests: most of its files have a test file name.
+
 ## 0.6.0
 
 - **Swift**, as a fifth language, with nothing to install: the analyzer reads it with tree-sitter on VS Code's own Node.js, so an iOS or macOS app maps without Xcode, a Swift toolchain or a build, on any platform.

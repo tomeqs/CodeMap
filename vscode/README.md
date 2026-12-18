@@ -72,3 +72,5 @@ The tools, prompts and options are described in the [main README](https://github
 | `codemap.pythonPath` | | Python 3.9+ for Python code, instead of the Python extension's interpreter or the one on the `PATH` |
 
 The analyzer only reads the code: it does not build it, run MSBuild or run your scripts. Nothing leaves your machine, and the map has no network access.
+
+The one program the analyzer starts in your code's folder is `git`, for churn, hotspots and change coupling. It is started with options that keep the repository's own git configuration from starting other programs or downloading anything. In Restricted Mode (a workspace you have not trusted) git is not started at all: the map comes without git data, and it is made again with it once you trust the workspace.

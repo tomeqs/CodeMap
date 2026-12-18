@@ -2,7 +2,7 @@
   "name": "codemap-3d",
   "displayName": "CodeMap 3D",
   "description": "Interactive 3D map of your C#, TypeScript / JavaScript, Python, C, C++ and Swift code: dependencies, architecture layers, DI lifetimes, call flows and sequence diagrams, one click away from the code. Includes an MCP server that lets AI agents read and improve the structure.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "tomeqs",
   "license": "MIT",
   "repository": {
@@ -70,7 +70,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "The analyzer only reads the code, but in untrusted workspaces CodeMap ignores analyzer paths set by the workspace.",
+      "description": "The analyzer only reads the code. In untrusted workspaces CodeMap ignores analyzer paths set by the workspace and does not read git history (git would run under the workspace's own configuration), so the map has no churn, hotspots or change coupling until the workspace is trusted.",
       "restrictedConfigurations": [
         "codemap.analyzerPath",
         "codemap.dotnetPath",

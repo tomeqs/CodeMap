@@ -290,13 +290,21 @@ internal static class Answers
         nodes = f.Nodes.Take(3).ToList(),
     };
 
-    public static object Score(HealthScore score) => new
-    {
-        score = score.Score,
-        grade = score.Grade,
-        summary = score.Summary,
-        parts = score.Components.Select(c => new { c.Name, c.Penalty, c.Weight, c.Explanation }).ToList(),
-    };
+    /// <summary>The health of a map; a map with nothing to grade gets the sentence that says so, and no number.</summary>
+    public static object Score(HealthScore score) => score.Empty
+        ? Unscored(score)
+        : new
+        {
+            score = score.Score,
+            grade = score.Grade,
+            summary = score.Summary,
+            parts = score.Components.Select(c => new { c.Name, c.Penalty, c.Weight, c.Explanation }).ToList(),
+        };
+
+    /// <summary>The same in short (score, grade and the one-line summary).</summary>
+    public static object ScoreLine(HealthScore score) => score.Empty ? Unscored(score) : new { score.Score, score.Grade, score.Summary };
+
+    private static object Unscored(HealthScore score) => new { score = (int?)null, grade = (string?)null, summary = score.Summary };
 
     /// <summary>Selected metrics of a node, rounded.</summary>
     public static Dictionary<string, double>? Metrics(GraphNode node, IEnumerable<string>? names = null)

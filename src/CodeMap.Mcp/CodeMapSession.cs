@@ -175,7 +175,16 @@ internal sealed class CodeMapSession : IDisposable
             {
                 var written = File.GetLastWriteTimeUtc(path);
                 if (_files.TryGetValue(path, out var cached) && cached.Written == written) return cached.Snapshot;
-                var snapshot = Load(path);
+                Snapshot snapshot;
+                try
+                {
+                    snapshot = Load(path);
+                }
+                catch (InvalidDataException ex)
+                {
+                    throw new ToolException(ex.Message);
+                }
+
                 _files[path] = (written, snapshot);
                 return snapshot;
             }
@@ -187,7 +196,26 @@ internal sealed class CodeMapSession : IDisposable
     private Snapshot Analyze(string path, AnalyzerOptions options, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
-        if (File.Exists(path) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return Load(path);
+
+        // A saved map is loaded, the rest is analyzed. Not every .json is a map: package.json, tsconfig.json and
+        // compile_commands.json are what a language analyzes. The name decides first (.codemap.json), then the
+        // languages; a .json nobody claims has to read as a map.
+        if (File.Exists(path) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            if (path.EndsWith(".codemap.json", StringComparison.OrdinalIgnoreCase)) return Load(path);
+            if (!Registry.Languages.Any(l => l.CanAnalyzeFile(path)))
+            {
+                try
+                {
+                    return Load(path);
+                }
+                catch (InvalidDataException ex)
+                {
+                    throw new InvalidDataException($"{ex.Message} analyze takes a folder, a saved map (.codemap.json) or one of: {string.Join(", ", Registry.Languages.Select(l => l.Info.Inputs))}.");
+                }
+            }
+        }
+
         var raw = GraphPipeline.BuildRaw(path, options, Registry, ct);
         ct.ThrowIfCancellationRequested();
         var graph = GraphPipeline.Derive(raw);
@@ -199,7 +227,7 @@ internal sealed class CodeMapSession : IDisposable
     private Snapshot Load(string path)
     {
         var clock = Stopwatch.StartNew();
-        var saved = JsonExporter.Read(path);
+        var saved = JsonExporter.ReadMap(path);
         var raw = RawGraph.FromDerived(saved, Registry);
         var graph = GraphPipeline.Derive(raw);
         return new Snapshot(graph.Source.Name, path, raw, graph, "file", clock.Elapsed.TotalSeconds);

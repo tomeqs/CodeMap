@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using CodeMap.Model;
 
 namespace CodeMap.Insights;
@@ -35,6 +36,13 @@ public sealed class HealthScore
 
     /// <summary>One line: the score and what costs the most.</summary>
     public required string Summary { get; init; }
+
+    /// <summary>
+    /// The map has no types to grade (none at all, or only tests and generated code): the 100 that comes out says
+    /// nothing about the code and is not shown as a grade. Comparisons between two maps keep the number.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Empty { get; init; }
 
     public static HealthScore Compute(GraphIndex index, FindingOptions options, IReadOnlyList<Finding> findings)
     {
@@ -99,7 +107,13 @@ public sealed class HealthScore
         var grade = score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : score >= 40 ? "D" : "E";
         var worst = components.Where(c => c.Penalty >= 1).OrderByDescending(c => c.Penalty).Take(2).Select(c => $"{c.Name} (−{N(c.Penalty)})").ToList();
         var summary = $"{score}/100 ({grade})" + (worst.Count > 0 ? $": most is lost to {string.Join(" and ", worst)}." : ": no major structural problems.");
-        return new HealthScore { Score = score, Grade = grade, Components = components, Summary = summary };
+        if (types.Count == 0)
+        {
+            var uncounted = graph.Nodes.Any(n => NodeLevels.IsType(n) && !n.External);
+            summary = uncounted ? "Nothing to score: the map has no types other than tests and generated code." : "Nothing to score: the map has no types.";
+        }
+
+        return new HealthScore { Score = score, Grade = grade, Components = components, Summary = summary, Empty = types.Count == 0 };
     }
 
     private static double Share(List<GraphNode> all, HashSet<string> marked) => all.Count == 0 ? 0 : (double)all.Count(n => marked.Contains(n.Id)) / all.Count;

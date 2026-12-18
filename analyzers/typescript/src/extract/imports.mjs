@@ -22,7 +22,7 @@ export function collectImports(ctx, sf, info) {
     let resolved;
     try {
       const mode = requires.includes(literal) ? ts.ModuleKind.CommonJS : ts.getModeForUsageLocation(sf, literal, ctx.options);
-      resolved = ctx.program.getResolvedModule?.(sf, specifier, mode)?.resolvedModule ?? ctx.resolver.resolve(specifier, sf.fileName, ctx.options, mode, true);
+      resolved = ctx.program.getResolvedModule?.(sf, specifier, mode)?.resolvedModule ?? ctx.resolver.resolveWith(specifier, sf.fileName, ctx.ownerOf(sf.fileName), ctx.options, mode, true);
     } catch {
       resolved = null;
     }
@@ -41,7 +41,7 @@ export function collectComponentImports(ctx, file, text, info) {
     for (const ref of ts.preProcessFile(script, true, true).importedFiles) {
       let resolved;
       try {
-        resolved = ctx.resolver.resolve(ref.fileName, file, ctx.options, undefined, true);
+        resolved = ctx.resolver.resolveWith(ref.fileName, file, ctx.ownerOf(file), ctx.options, undefined, true);
       } catch {
         resolved = null;
       }
@@ -80,8 +80,13 @@ function linkImport(ctx, file, info, specifier, resolved, typeOnly) {
   } else if (resolved && !resolved.isExternalLibraryImport) {
     // A file of this repository that the analysis leaves out (generated, a test, outside the packages),
     // reached through a path alias: not an npm package.
-  } else if (!resolved && isAlias(specifier, ctx.options)) {
-    // A path alias the compiler could not follow (no tsconfig that declares it, or a missing file).
+  } else if (!resolved && (isAlias(specifier, ctx.options) || isAlias(specifier, ctx.ownerOf(file)))) {
+    // A path alias the compiler could not follow (no tsconfig that declares it, or a missing file): no edge, and
+    // no npm package of that name either. Said in a warning when the alias plainly means a code file of this repository.
+    if (isCodeAlias(specifier, [ctx.ownerOf(file), ctx.options])) {
+      ctx.stats.aliases++;
+      if (ctx.stats.aliasExamples.length < 5) ctx.stats.aliasExamples.push(`${info.rel} → ${specifier}`);
+    }
   } else {
     ctx.ensurePackage(name);
     graph.addEdge(info.projectId, packageId(name), 'packageReference');
@@ -108,13 +113,28 @@ function requireCalls(ts, sf) {
  */
 function isAlias(specifier, options) {
   if (/^(@\/|~\/|#|\$)/.test(specifier)) return true;
-  return Object.keys(options?.paths ?? {}).some((pattern) => {
-    const star = pattern.indexOf('*');
-    if (star < 0) return specifier === pattern;
-    const prefix = pattern.slice(0, star);
-    const suffix = pattern.slice(star + 1);
-    return specifier.length >= prefix.length + suffix.length && specifier.startsWith(prefix) && specifier.endsWith(suffix);
-  });
+  return Object.keys(options?.paths ?? {}).some((pattern) => matches(specifier, pattern));
+}
+
+/** Does an import fit a `paths` pattern ("@app/*", "config")? */
+function matches(specifier, pattern) {
+  const star = pattern.indexOf('*');
+  if (star < 0) return specifier === pattern;
+  const prefix = pattern.slice(0, star);
+  const suffix = pattern.slice(star + 1);
+  return specifier.length >= prefix.length + suffix.length && specifier.startsWith(prefix) && specifier.endsWith(suffix);
+}
+
+/**
+ * An alias that should lead to a code file here, so that not finding it is worth a warning: `@/x`, `~/x`, or a
+ * `paths` pattern one of the configs declares. Not the modules a framework makes up (`$app/…`, `#imports`), not
+ * styles, images or imports with a query (`?raw`, `?url`), and not the catch-all pattern "*", which every import fits.
+ */
+function isCodeAlias(specifier, configs) {
+  if (ASSET.test(specifier) || specifier.includes('?')) return false;
+  if (/^(@\/|~\/)/.test(specifier)) return true;
+  if (/^[#$]/.test(specifier)) return false;
+  return configs.some((options) => Object.keys(options?.paths ?? {}).some((pattern) => pattern !== '*' && matches(specifier, pattern)));
 }
 
 function isTypeOnly(ts, node) {
