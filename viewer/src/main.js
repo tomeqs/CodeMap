@@ -24,6 +24,9 @@ import { GraphIndex } from './data/graph-index.js';
 import { checkWorker } from './layout/worker-layout.js';
 import { layoutKind } from './layout/engine.js';
 import { GlassesSession } from './xr/glasses.js';
+import { FOCUS_VIEWS, dependencyTree, treeSummary } from './data/dependencies.js';
+import { PanelSizes } from './ui/resize.js';
+import { prefs } from './data/prefs.js';
 
 const params = new URLSearchParams(location.search);
 /**
@@ -38,6 +41,11 @@ const maxUnits = () => {
 const NEXT_LEVEL = { project: 'namespace', namespace: 'type', type: 'member' };
 /** Views that show one level of detail at a time (the level buttons apply). */
 const LEVEL_VIEWS = new Set(['galaxy', 'layers', 'matrix']);
+/** Where what is hidden on a map is remembered: by the path of what was analyzed (or its name). */
+const hiddenKey = (doc) => {
+  const name = doc?.source?.path ?? doc?.source?.name;
+  return name ? `hidden:${name}` : null;
+};
 /** Rows of the dependency matrix: beyond this the names can't be read (and the cells are N²). */
 const MATRIX_MAX = 400;
 
@@ -94,6 +102,8 @@ class App {
     this.applyModelWords(model);
 
     const typeCount = model.nodes.filter((n) => n.level === 'type' && !n.external).length;
+    // What was hidden on this map last time (by its path), projects too.
+    const remembered = prefs.get(hiddenKey(doc));
     this.state = {
       view: 'galaxy',
       level: typeCount <= maxUnits() ? 'type' : 'namespace',
@@ -103,7 +113,8 @@ class App {
       heightMetric: model.nodes.some((n) => n.metrics.complexity) ? 'complexity' : 'loc',
       footprintMetric: 'loc',
       edgeKinds: defaultEdgeKinds(model),
-      hiddenProjects: new Set(),
+      hiddenProjects: new Set(Array.isArray(remembered?.projects) ? remembered.projects : []),
+      hidden: new Set(Array.isArray(remembered?.nodes) ? remembered.nodes : []),
       showExternal: false,
       showTests: true,
       minWeight: 1,
@@ -116,6 +127,8 @@ class App {
       flowDepth: 8,
       matrixHeight: 'log',
       semantic: false,
+      // Show only these: an element's dependencies or dependents ({ root, direction }); not remembered.
+      focus: null,
     };
 
     document.getElementById('source-name').textContent = doc.source?.name ?? '';
@@ -170,7 +183,7 @@ class App {
 
     if (s.scope && !model.get(s.scope)) s.scope = null;
     s.flowRoots = s.flowRoots.filter((id) => model.get(id));
-    for (const id of [...s.hiddenProjects]) if (!model.get(id)) s.hiddenProjects.delete(id);
+    // Hidden elements and projects missing from the new graph stay hidden: a type removed for a moment comes back hidden.
     if (this.selection && !model.get(this.selection.nodeId)) {
       this.selection = null;
       this.details.hide();
@@ -209,6 +222,12 @@ class App {
       switch (message.type) {
         case 'load':
           this.liveStatus = null;
+          // What the extension keeps for the map (panel widths, hidden elements): a webview's storage does not last.
+          if (message.remembered) {
+            prefs.receive(message.remembered);
+            this.panels.restore();
+          }
+
           this.load(message.doc, { preserve: !!message.preserve && !!this.model });
           if (message.watching !== undefined) this.hostWatching = !!message.watching;
           this.updateHud();
@@ -299,6 +318,7 @@ class App {
 
   setState(patch, mode = 'full') {
     Object.assign(this.state, patch);
+    if ('hidden' in patch || 'hiddenProjects' in patch) this.rememberHidden();
     if (mode === 'recolor') {
       this.view.recolor();
       if (this.selection) this.applyHighlight();
@@ -314,6 +334,8 @@ class App {
 
     this.rebuild();
     this.sidebar.renderFilters();
+    // The details mark what is hidden, and offer Show only these or Show all.
+    if (this.selection && ('hidden' in patch || 'hiddenProjects' in patch || 'focus' in patch)) this.details.show(this.model.get(this.selection.nodeId), this.model.get(this.selection.unitId)?.level);
   }
 
   /** Living / calm / off (remembered by the stage); views pick their decoration by it. */
@@ -392,6 +414,19 @@ class App {
     const s = this.state;
     const model = this.model;
     const semantic = s.semantic && s.view === 'galaxy';
+    // Show only these: worked out again for the current level and filters.
+    if (s.focus && !model.get(s.focus.root)) s.focus = null;
+    s.focusIds = null;
+    this.focusTree = null;
+    if (s.focus && FOCUS_VIEWS.has(s.view)) {
+      const tree = dependencyTree(model, s.focus.root, s, s.focus.direction);
+      // Its element hidden (or filtered out): the whole map again, not an empty one.
+      if (tree?.start.length) {
+        this.focusTree = tree;
+        s.focusIds = new Set(tree.items.map((i) => i.id));
+      } else s.focus = null;
+    }
+
     document.querySelectorAll('#level-toggle button').forEach((b) => b.classList.toggle('active', semantic ? b.dataset.level === 'auto' : b.dataset.level === s.level));
 
     if (semantic) {
@@ -463,7 +498,7 @@ class App {
       this.diStats = graph.stats;
       this.diView.build(graph.units, graph.links, { ...s, level: 'type' }, graph.layering);
     } else if (s.view === 'flow') {
-      const flow = buildCallFlow(model, s.flowRoots, { maxDepth: s.flowDepth, showTests: s.showTests || s.flowRoots.some((id) => model.get(id)?.isTest), hiddenProjects: s.hiddenProjects });
+      const flow = buildCallFlow(model, s.flowRoots, { maxDepth: s.flowDepth, showTests: s.showTests || s.flowRoots.some((id) => model.get(id)?.isTest), hiddenProjects: s.hiddenProjects, hidden: s.hidden });
       this.flow = flow;
       // Entry methods on the top plane, every call one plane lower; calling back up the chain is recursion.
       const top = flow.stats.depth;
@@ -785,10 +820,21 @@ class App {
     const s = this.state;
     let changed = false;
     if (node.projectNode && s.hiddenProjects.has(node.projectNode.id)) {
-      s.hiddenProjects.delete(node.projectNode.id);
+      s.hiddenProjects = new Set([...s.hiddenProjects].filter((p) => p !== node.projectNode.id));
       changed = true;
+      this.rememberHidden();
     }
 
+    // Hidden, or inside something hidden: shown again.
+    const covering = [...s.hidden].filter((hiddenId) => this.model.isDescendant(node, hiddenId));
+    if (covering.length) {
+      s.hidden = new Set([...s.hidden].filter((hiddenId) => !covering.includes(hiddenId)));
+      changed = true;
+      this.rememberHidden();
+      this.toast(`Shown again: ${covering.map((c) => shortName(this.model.get(c))).join(', ')}`, 'info');
+    }
+
+    if (s.focusIds && !this.view.byId?.has(id) && !this.unitFor(node)) (s.focus = null), (changed = true);
     if (node.isTest && !s.showTests) (s.showTests = true), (changed = true);
     if (node.external && !s.showExternal) (s.showExternal = true), (changed = true);
 
@@ -838,6 +884,56 @@ class App {
     }
 
     this.select(id, { focus: true });
+  }
+
+  /** Shows only an element and its dependencies (or what depends on it) on the map, over the whole map. */
+  showOnly(id, direction) {
+    // What is left is framed once its layout has settled (the galaxy keeps the positions it knows), as is the whole map
+    // again after Show all, also when the camera was moved.
+    this.view.userMoved = false;
+    this.setState({ focus: { root: id, direction }, scope: null });
+  }
+
+  /** The whole map again after "Show only these". */
+  showAll() {
+    if (!this.state.focus) return;
+    this.view.userMoved = false;
+    this.setState({ focus: null });
+  }
+
+  /** Takes an element off the map with its links (a project: its box in Filters › Projects); Filters › Hidden shows it again. */
+  hide(id) {
+    const node = this.model.get(id);
+    if (!node) return;
+    const s = this.state;
+    const patch = node.kind === 'project' ? { hiddenProjects: new Set([...s.hiddenProjects, id]) } : { hidden: new Set([...s.hidden, id]) };
+    // Drilled into what is hidden: back to the whole map.
+    if (s.scope && this.model.isDescendant(this.model.get(s.scope), id)) patch.scope = null;
+    const selected = this.selection && this.model.get(this.selection.nodeId);
+    if (selected && this.model.isDescendant(selected, id)) this.select(null);
+    this.setState(patch);
+    this.toast(`${shortName(node)} hidden · Filters › ${node.kind === 'project' ? 'Projects' : 'Hidden'} shows it again`, 'info');
+  }
+
+  /** Shows hidden elements again (all of them without ids). */
+  unhide(ids) {
+    const s = this.state;
+    this.setState({ hidden: ids ? new Set([...s.hidden].filter((id) => !ids.includes(id))) : new Set() });
+  }
+
+  /** Hidden by the user: the element, something it is in, or its project. */
+  isHidden(node) {
+    if (!node) return false;
+    const s = this.state;
+    return !!this.model.hiddenMask(s.hidden)?.[node.idx] || !!(node.projectNode && s.hiddenProjects.has(node.projectNode.id));
+  }
+
+  /** Hidden elements and projects are remembered per map (by its path): the next time it opens, they are hidden again. */
+  rememberHidden() {
+    const key = hiddenKey(this.model.doc);
+    if (!key) return;
+    const s = this.state;
+    prefs.set(key, s.hidden.size || s.hiddenProjects.size ? { nodes: [...s.hidden], projects: [...s.hiddenProjects] } : undefined);
   }
 
   drill(id) {
@@ -903,14 +999,26 @@ class App {
     const el = document.getElementById('breadcrumb');
     clear(el);
     const s = this.state;
-    if (!s.scope) return el.classList.add('hidden');
+    const tree = this.focusTree;
+    if (!s.scope && !tree) return el.classList.add('hidden');
     el.classList.remove('hidden');
-    const chain = [];
-    for (let n = this.model.get(s.scope); n; n = n.parent ? this.model.get(n.parent) : null) chain.unshift(n);
-    el.append(h('button', { onClick: () => this.navigateScope(null) }, 'All'));
-    for (const n of chain) {
-      el.append(h('span', { class: 'sep' }, '›'));
-      el.append(h('button', { onClick: () => this.navigateScope(n.id), title: n.fullName ?? n.name }, n.kind === 'namespace' ? n.name : shortName(n)));
+    if (s.scope) {
+      const chain = [];
+      for (let n = this.model.get(s.scope); n; n = n.parent ? this.model.get(n.parent) : null) chain.unshift(n);
+      el.append(h('button', { onClick: () => this.navigateScope(null) }, 'All'));
+      for (const n of chain) {
+        el.append(h('span', { class: 'sep' }, '›'));
+        el.append(h('button', { onClick: () => this.navigateScope(n.id), title: n.fullName ?? n.name }, n.kind === 'namespace' ? n.name : shortName(n)));
+      }
+    }
+
+    if (tree) {
+      if (s.scope) el.append(h('span', { class: 'sep' }, '·'));
+      const what = tree.direction === 'dependencies' ? 'and its dependencies' : 'and what depends on it';
+      el.append(
+        h('span', { class: 'only', title: `${shortName(tree.root)} ${what}: ${treeSummary(this.model, tree)}` }, `Only ${shortName(tree.root)} ${what} (${tree.found})`),
+        h('button', { class: 'show-all', title: 'Show the whole map again', onClick: () => this.showAll() }, 'Show all'),
+      );
     }
   }
 
@@ -956,6 +1064,8 @@ class App {
       lines.unshift(`Call flow from ${from}`);
     }
 
+    const hidden = this.model.hiddenPresent(this.state.hidden).length;
+    if (hidden) lines[lines.length - 1] += ` · ${fmt(hidden)} hidden`;
     if (this.pathPending) lines.unshift('Click the target node to find a dependency path…');
     else if (this.statusLine) lines.unshift(this.statusLine);
     if (this.liveStatus) lines.unshift('⟳ ' + this.liveStatus);
@@ -1044,6 +1154,7 @@ class App {
       if (file) this.loadFile(file);
     });
 
+    this.panels = new PanelSizes();
     const left = document.getElementById('left');
     const leftToggle = document.getElementById('left-toggle');
     const setCollapsed = (collapsed) => {
@@ -1065,8 +1176,10 @@ class App {
       }
 
       if (!this.model) return;
-      // Plain keys only: Ctrl/Cmd+C copies, Ctrl+1 is the editor's, and text is typed in inputs and text areas.
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
+      // Plain keys only: Ctrl/Cmd+C copies, Ctrl+1 is the editor's, and text is typed in inputs and text areas. A ticked
+      // box or a slider keeps the focus (the filters are built again around it) and takes no letters: they reach the map.
+      const field = e.target instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(e.target.type);
+      const typing = field || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '/') {
         e.preventDefault();
@@ -1080,6 +1193,7 @@ class App {
       else if (e.key === 'm' || e.key === 'M') this.setView('matrix');
       else if (e.key === 'z' || e.key === 'Z') this.setLevel(this.state.semantic && this.state.view === 'galaxy' ? 'type' : 'auto');
       else if (e.key === 'f' || e.key === 'F') this.view.fit(true);
+      else if ((e.key === 'h' || e.key === 'H') && this.selection && this.selection.mode !== 'cycle') this.hide(this.selection.nodeId);
       else if (e.key === 'Escape') {
         if (this.sequence.visible) this.sequence.hide();
         else if (this.pathPending) {
@@ -1226,7 +1340,7 @@ class App {
           h('div', { class: 'item' + (i === active ? ' active' : ''), onMousedown: (e) => (e.preventDefault(), choose(node)) },
             h('span', { style: { width: '8px', height: '8px', borderRadius: '50%', flex: 'none', background: kindColor(node.kind) } }),
             h('div', { style: { minWidth: 0 } },
-              h('div', { class: 'name' }, shortName(node), h('span', { class: 'faint small' }, '  ' + node.kind)),
+              h('div', { class: 'name' }, shortName(node), h('span', { class: 'faint small' }, '  ' + node.kind + (this.isHidden(node) ? ' · hidden' : ''))),
               h('div', { class: 'full' }, node.fullName ?? node.location?.file ?? ''),
             ),
           ),

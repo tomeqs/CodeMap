@@ -8,6 +8,7 @@
 //                                       samples/shop-ts, samples/shop-py, samples/shop-cpp, samples/shop-swift and of samples/
 //                                       (every language in one map); CI passes it
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { CHROMIUM_ARGS, fixture, graph, launch, open, serve, settled } from './lib.mjs';
 
@@ -461,6 +462,348 @@ try {
       await page.waitForSelector('#search-results .item');
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => window.codemap.selection?.nodeId?.includes('AddLine'), null, { timeout: 10000 });
+    });
+
+    await test('the panels are made wider by their edge, keep their width, and everything beside them follows', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'));
+      try {
+        await settled(p, 60000);
+        const left = (selector) => p.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().left), selector);
+        const width = (selector) => p.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().width), selector);
+        const drag = async (selector, dx) => {
+          const box = await p.locator(selector).boundingBox();
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          await p.mouse.move(x, y);
+          await p.mouse.down();
+          await p.mouse.move(x + dx / 2, y, { steps: 3 });
+          await p.mouse.move(x + dx, y, { steps: 3 });
+          await p.mouse.up();
+        };
+
+        assert.equal(await width('#left'), 300);
+        const toggle = await left('#left-toggle');
+        const legend = await left('#legend');
+        await drag('#left .resize-handle', 120);
+        assert.equal(await width('#left'), 420, 'the left panel follows the pointer');
+        assert.equal(await left('#left-toggle') - toggle, 120, 'the toggle stays beside the panel');
+        assert.equal(await left('#legend') - legend, 120, 'and so does the legend');
+
+        // the details panel grows to the left
+        await p.evaluate(() => window.codemap.select(window.codemap.view.units[0].id));
+        await p.waitForSelector('#right:not(.hidden) .resize-handle');
+        await drag('#right .resize-handle', -100);
+        assert.equal(await width('#right'), 460);
+        const hud = await p.evaluate(() => Math.round(innerWidth - document.getElementById('hud').getBoundingClientRect().right));
+        assert.equal(hud, 460 + 24, 'the HUD stays clear of the details panel (12 px beside it)');
+
+        await p.reload();
+        await settled(p, 60000);
+        assert.equal(await width('#left'), 420, 'the width is remembered');
+        assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('app')).getPropertyValue('--right-w').trim()), '460px');
+
+        // keys: the arrow points where the edge goes; Home and End are the narrowest and the widest
+        await p.dblclick('#left .resize-handle');
+        assert.equal(await width('#left'), 300, 'a double-click gives the default width back');
+        await p.focus('#left .resize-handle');
+        await p.keyboard.press('ArrowRight');
+        assert.equal(await width('#left'), 316);
+        await p.keyboard.press('Shift+ArrowLeft');
+        assert.equal(await width('#left'), 252);
+        await p.keyboard.press('Home');
+        assert.equal(await width('#left'), 220);
+        await p.keyboard.press('End');
+        assert.equal(await width('#left'), 576, 'at most 45% of a 1280 px window');
+        await drag('#left .resize-handle', 400);
+        assert.equal(await width('#left'), 576);
+        assert.equal(await p.evaluate(() => window.codemap.state.view), 'galaxy', 'the keys did not reach the map');
+
+        // a phone: full width panels, no handles
+        await p.setViewportSize({ width: 400, height: 800 });
+        assert.equal(await p.locator('#left .resize-handle').isVisible(), false);
+        assert.equal(await width('#left'), 400 - 24);
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
+    await test('a changed filter keeps the list where it was, and the box keeps the focus; the details keep their place', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'), { height: 560 });
+      try {
+        await settled(p, 60000);
+        const boxes = p.locator('#tab-filters .section', { has: p.locator('h3', { hasText: 'Projects' }) }).locator('input[type=checkbox]');
+        assert.ok(await boxes.count() > 2, 'the sample has projects to tick');
+        const top = await p.evaluate(() => {
+          const list = document.getElementById('tab-filters');
+          const projects = [...list.querySelectorAll('.section h3')].find((h3) => h3.textContent.startsWith('Projects'));
+          list.scrollTop = projects.offsetTop - 20;
+          return list.scrollTop;
+        });
+        assert.ok(top > 100, `the filter list scrolls (${top} px)`);
+
+        const box = boxes.nth(1);
+        await box.click();
+        await p.waitForFunction(() => window.codemap.state.hiddenProjects.size === 1);
+        const after = () => p.evaluate(() => ({
+          top: document.getElementById('tab-filters').scrollTop,
+          focused: document.activeElement?.closest('#tab-filters') ? document.activeElement.closest('label')?.textContent : null,
+        }));
+        const name = await boxes.nth(1).evaluate((input) => input.closest('label').textContent);
+        assert.deepEqual(await after(), { top, focused: name }, 'the list stayed and the unticked box has the focus');
+        assert.equal(await boxes.nth(1).isChecked(), false);
+
+        await p.keyboard.press('Space'); // a keyboard user ticks it again
+        await p.waitForFunction(() => window.codemap.state.hiddenProjects.size === 0);
+        assert.deepEqual(await after(), { top, focused: name });
+        await p.keyboard.press('c'); // letters still reach the map
+        await p.waitForFunction(() => window.codemap.state.view === 'city');
+        await p.keyboard.press('g');
+        await p.waitForFunction(() => window.codemap.state.view === 'galaxy');
+        assert.equal(await p.evaluate(() => document.getElementById('tab-filters').scrollTop), top, 'and the list stays through a view change');
+
+        // a hidden tab is where it was left
+        await p.click('#left .tabs button[data-tab="insights"]');
+        await p.evaluate(() => window.codemap.setState({ minWeight: 2 }));
+        await p.click('#left .tabs button[data-tab="filters"]');
+        assert.equal(await p.evaluate(() => document.getElementById('tab-filters').scrollTop), top);
+        await p.evaluate(() => window.codemap.setState({ minWeight: 1 }));
+
+        // the details of the same element, shown again for another highlight
+        const id = await p.evaluate(() => {
+          const app = window.codemap;
+          const unit = [...app.view.units].sort((a, b) => {
+            const size = (u) => Object.values(app.model.relations(u.id, u.node.level).outgoing).reduce((n, m) => n + m.size, 0) + Object.values(app.model.relations(u.id, u.node.level).incoming).reduce((n, m) => n + m.size, 0);
+            return size(b) - size(a);
+          })[0];
+          app.select(unit.id);
+          return unit.id;
+        });
+        const body = await p.evaluate(() => {
+          const el = document.querySelector('#right .body');
+          el.querySelector('details.rel-group[open]')?.removeAttribute('open');
+          el.scrollTop = Math.min(160, el.scrollHeight - el.clientHeight);
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details.rel-group')].map((d) => d.open) };
+        });
+        assert.ok(body.top > 0, 'the details scroll');
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForFunction(() => window.codemap.selection?.mode === 'dependencies');
+        const again = await p.evaluate(() => {
+          const el = document.querySelector('#right .body');
+          return { top: el.scrollTop, open: [...el.querySelectorAll('details.rel-group')].map((d) => d.open) };
+        });
+        assert.deepEqual(again, body, 'the details stayed where they were (the dependency tree is added above the groups)');
+        await p.evaluate((first) => window.codemap.select(window.codemap.view.units.find((u) => u.id !== first).id), id);
+        assert.equal(await p.evaluate(() => document.querySelector('#right .body').scrollTop), 0, 'another element starts at its top');
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
+    await test('hiding: H takes a type and its links off the map, Hidden lists and remembers it, search and Show all bring it back', async () => {
+      const { page: p, errors: errs } = await open(browser, query('/sample.codemap.json'));
+      try {
+        await settled(p, 60000);
+        const shown = () => p.evaluate(() => {
+          const app = window.codemap;
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          return {
+            units: app.view.units.map((u) => u.id),
+            links: app.view.links.map((l) => [end(l.source), end(l.target)]),
+            hidden: [...app.state.hidden],
+            hud: document.getElementById('hud').textContent,
+            list: [...document.querySelectorAll('#tab-filters .hidden-list .name')].map((a) => a.textContent),
+          };
+        });
+        const before = await shown();
+        const type = await p.evaluate(() => {
+          const app = window.codemap;
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const degree = (id) => app.view.links.filter((l) => end(l.source) === id || end(l.target) === id).length;
+          const unit = [...app.view.units].filter((u) => u.node.level === 'type').sort((a, b) => degree(b.id) - degree(a.id))[0];
+          app.select(unit.id);
+          return { id: unit.id, name: unit.node.name, links: degree(unit.id) };
+        });
+        assert.ok(type.links > 0);
+        await p.keyboard.press('h');
+        await p.waitForFunction((id) => window.codemap.state.hidden.has(id), type.id);
+        const hidden = await shown();
+        assert.equal(hidden.units.length, before.units.length - 1);
+        assert.ok(!hidden.units.includes(type.id), 'the type is off the map');
+        assert.equal(hidden.links.filter(([s, t]) => s === type.id || t === type.id).length, 0, 'and so are its links');
+        assert.equal(hidden.links.length, before.links.length - type.links);
+        assert.match(hidden.hud, /· 1 hidden/);
+        assert.deepEqual(hidden.list, [type.name]);
+        assert.equal(await p.evaluate(() => window.codemap.selection), null, 'the hidden type is not selected any more');
+
+        await p.reload();
+        await settled(p, 60000);
+        assert.deepEqual((await shown()).hidden, [type.id], 'remembered for this map');
+        assert.deepEqual((await shown()).list, [type.name]);
+
+        // search finds it, marked, and shows it again
+        await p.fill('#search', type.name);
+        await p.waitForSelector('#search-results .item');
+        assert.match(await p.textContent('#search-results .item.active'), /hidden/);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction((id) => window.codemap.selection?.nodeId === id, type.id);
+        const back = await shown();
+        assert.deepEqual(back.hidden, []);
+        assert.ok(back.units.includes(type.id));
+        assert.equal(back.links.length, before.links.length);
+        assert.equal(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('codemap.hidden:')).length), 0, 'nothing hidden: nothing remembered');
+
+        // the details' Hide button, then Filters › Hidden › show all
+        await p.click('#right .btns button:text-is("Hide")');
+        await p.waitForFunction((id) => window.codemap.state.hidden.has(id), type.id);
+        await p.click('#tab-filters .hidden-list h3 button:text-is("show all")');
+        await p.waitForFunction(() => window.codemap.state.hidden.size === 0);
+        assert.equal((await shown()).units.length, before.units.length);
+        assert.equal(await p.locator('#tab-filters .hidden-list').count(), 0);
+
+        // a hidden method takes its calls off its type's links
+        const method = await p.evaluate(() => {
+          const app = window.codemap;
+          const model = app.model;
+          app.setState({ edgeKinds: new Set([...app.state.edgeKinds, 'calls']) });
+          const calls = new Map();
+          for (const e of model.edges) {
+            const s = model.get(e.source);
+            const t = model.get(e.target);
+            if (e.kind !== 'calls' || s?.level !== 'member' || !s.typeNode || !t?.typeNode || s.typeNode === t.typeNode || t.typeNode.external) continue;
+            const key = `${s.id}\u0000${t.typeNode.id}`;
+            calls.set(key, (calls.get(key) ?? 0) + (e.weight ?? 1));
+          }
+          const [key, weight] = [...calls].sort((a, b) => b[1] - a[1])[0];
+          const [id, target] = key.split('\u0000');
+          const source = model.get(id).typeNode.id;
+          const link = () => app.view.links.find((l) => (l.source.id ?? l.source) === source && (l.target.id ?? l.target) === target);
+          const before = link().kinds.calls;
+          app.hide(id);
+          return { before, after: link()?.kinds.calls ?? 0, weight, typeShown: app.view.byId.has(source) };
+        });
+        assert.equal(method.typeShown, true, 'the type stays');
+        assert.equal(method.after, method.before - method.weight, `the method's calls are gone from the type's link: ${JSON.stringify(method)}`);
+        await p.evaluate(() => window.codemap.unhide());
+        assert.deepEqual(errs, []);
+      } finally {
+        await p.close();
+      }
+    });
+
+    await test('the dependencies of one element: a tree equal to what Dependencies ↓ lights up; show only these, Markdown and JSON', async () => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+      const p = await context.newPage();
+      const errs = [];
+      p.on('pageerror', (error) => errs.push(`pageerror: ${error.message}`));
+      p.on('console', (message) => message.type() === 'error' && errs.push(`console: ${message.text()}`));
+      try {
+        await p.goto(query('/sample.codemap.json'));
+        await settled(p, 60000);
+        // The element that depends on the most units, transitively (change coupling off: it is not a dependency).
+        const root = await p.evaluate(() => {
+          const app = window.codemap;
+          app.setState({ edgeKinds: new Set([...app.state.edgeKinds].filter((k) => k !== 'changesWith')) });
+          let best = null;
+          for (const u of app.view.units) {
+            const n = app.graph.reach(u.id, 'out').nodes.size;
+            if (!best || n > best.n) best = { id: u.id, name: u.node.name, n };
+          }
+          app.select(best.id);
+          return best;
+        });
+        const all = await p.evaluate(() => window.codemap.view.units.length);
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForSelector('#right .deps .dep-list');
+        const lit = await p.evaluate(() => {
+          const app = window.codemap;
+          const h = app.view.highlight;
+          // the same set, by a walk of its own over the links on the map
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const seen = new Set([h.primary]);
+          const queue = [h.primary];
+          while (queue.length) {
+            const id = queue.shift();
+            for (const l of app.view.links) if (end(l.source) === id && !seen.has(end(l.target))) (seen.add(end(l.target)), queue.push(end(l.target)));
+          }
+          return { lit: [...h.nodes].filter((id) => id !== h.primary).sort(), walked: [...seen].filter((id) => id !== h.primary).sort() };
+        });
+        assert.deepEqual(lit.walked, lit.lit, 'the highlight is the transitive dependencies');
+        assert.ok(lit.lit.length > 2, `${root.name} depends on ${lit.lit.length}`);
+        const summary = await p.textContent('#right .deps .small.muted');
+        assert.match(summary, new RegExp(`^${lit.lit.length} types in \\d+ projects?, up to \\d+ steps?$`), summary);
+
+        // JSON: the same elements, every link between them
+        const [download] = await Promise.all([p.waitForEvent('download'), p.click('#right .deps button:text-is("Save as JSON")')]);
+        const json = JSON.parse(await readFile(await download.path(), 'utf8'));
+        assert.equal(json.format, 'codemap-dependencies');
+        assert.equal(json.version, 1);
+        assert.equal(json.direction, 'dependencies');
+        assert.deepEqual(json.start, [root.id]);
+        assert.deepEqual(json.elements.filter((e) => e.depth > 0).map((e) => e.id).sort(), lit.lit, 'the tree holds what the map lights up');
+        const ids = new Set(json.elements.map((e) => e.id));
+        for (const e of json.elements) if (e.depth > 0) assert.ok(ids.has(e.via) && json.elements.find((x) => x.id === e.via).depth === e.depth - 1, `${e.id} hangs under a step above it`);
+        const onMap = await p.evaluate((elements) => {
+          const end = (x) => (typeof x === 'object' ? x.id : x);
+          const set = new Set(elements);
+          return window.codemap.view.links.filter((l) => set.has(end(l.source)) && set.has(end(l.target))).length;
+        }, [...ids]);
+        assert.equal(json.links.length, onMap, 'every link between them');
+
+        // Markdown: one line per element, indented by step
+        await p.click('#right .deps button:text-is("Copy as Markdown")');
+        await p.waitForSelector('#right .deps button:text-is("Copied")');
+        const markdown = await p.evaluate(() => navigator.clipboard.readText());
+        assert.match(markdown, new RegExp(`^# Dependencies of .*${root.name}`));
+        const items = markdown.split('\n').filter((line) => /^\s*- /.test(line));
+        assert.equal(items.length, json.elements.length);
+        assert.ok(items.some((line) => /^ {2}- `/.test(line)), 'the first step is indented under the element');
+
+        // the rows: the first step drawn, deeper ones folded
+        const firstStep = json.elements.filter((e) => e.depth === 1).length;
+        assert.equal(await p.locator('#right .deps > .dep-list > .dep-row, #right .deps > .dep-list > details.dep').count(), Math.min(500, firstStep));
+
+        // show only these, then the whole map again
+        await p.click('#right .deps button:text-is("Show only these")');
+        await p.waitForFunction(() => window.codemap.state.focus);
+        const only = await p.evaluate(() => window.codemap.view.units.map((u) => u.id).sort());
+        assert.deepEqual(only, [...ids].sort(), 'the map keeps the element and its dependencies');
+        assert.match(await p.textContent('#breadcrumb'), /Only .* and its dependencies/);
+        await p.evaluate(() => window.codemap.setView('city'));
+        assert.deepEqual(await p.evaluate(() => window.codemap.view.units.map((u) => u.id).sort()), [...ids].sort(), 'the city too');
+        await p.evaluate(() => window.codemap.setView('galaxy'));
+        await p.click('#breadcrumb .show-all');
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), all);
+        assert.equal(await p.evaluate(() => window.codemap.state.focus), null);
+        // its element hidden: the whole map, not an empty one
+        await p.evaluate((id) => (window.codemap.showOnly(id, 'dependencies'), window.codemap.hide(id)), root.id);
+        assert.equal(await p.evaluate(() => window.codemap.state.focus), null);
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), all - 1);
+        await p.evaluate((id) => window.codemap.reveal(id), root.id);
+        await p.click('#right .btns button:has-text("Dependencies")');
+        await p.waitForSelector('#right .deps .dep-list');
+
+        // a hidden element is not in the tree, and the walk does not go through it
+        const step = json.elements.find((e) => e.depth === 1);
+        await p.evaluate((id) => window.codemap.hide(id), step.id);
+        await p.waitForSelector('#right .deps .dep-list');
+        const [again] = await Promise.all([p.waitForEvent('download'), p.click('#right .deps button:text-is("Save as JSON")')]);
+        const without = JSON.parse(await readFile(await again.path(), 'utf8'));
+        assert.ok(!without.elements.some((e) => e.id === step.id));
+        assert.ok(without.elements.length < json.elements.length);
+        await p.evaluate(() => window.codemap.unhide());
+
+        // Impact ↑ counts what the map lights up too
+        await p.click('#right .btns button:has-text("Impact")');
+        await p.waitForFunction(() => window.codemap.selection?.mode === 'dependents');
+        const impact = await p.evaluate(() => window.codemap.view.highlight.nodes.size - 1);
+        assert.match(await p.textContent('#right .deps h3'), /Impact/);
+        if (impact) assert.match(await p.textContent('#right .deps .small.muted'), new RegExp(`^${impact} type`));
+        assert.deepEqual(errs, []);
+      } finally {
+        await context.close();
+      }
     });
 
     await test('the worker and the main thread compute the same layout', async () => {

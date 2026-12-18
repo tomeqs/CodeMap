@@ -69,10 +69,11 @@ function isAbstractMember(node) {
  * @returns {{ roots: object[], tree: object[], nodes: Map, links: object[], depthOf: Map, stats: object }}
  *   tree nodes: { id, node, kind: 'call'|'create', line, children, dispatch?, repeat?, recursive?, truncated? }
  */
-export function buildCallFlow(model, rootIds, { maxDepth = 8, maxNodes = 600, showTests = true, hiddenProjects = new Set() } = {}) {
+export function buildCallFlow(model, rootIds, { maxDepth = 8, maxNodes = 600, showTests = true, hiddenProjects = new Set(), hidden = null } = {}) {
   const index = flowIndex(model);
   const roots = expandRoots(model, rootIds);
-  const visible = (n) => n && !n.external && (showTests || !n.isTest) && !hiddenProjects.has(n.projectNode?.id);
+  const mask = model.hiddenMask(hidden);
+  const visible = (n) => n && !n.external && (showTests || !n.isTest) && !hiddenProjects.has(n.projectNode?.id) && !mask?.[n.idx];
   const expanded = new Set();
   let count = 0;
   let truncated = false;

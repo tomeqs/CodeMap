@@ -2,7 +2,8 @@ import { EDGE_KINDS, kindColor } from '../data/palette.js';
 import { METRICS } from '../data/model.js';
 import { LIFETIME_COLORS } from '../data/di.js';
 import { entryMethodsOf, flowIndex } from '../data/flow.js';
-import { clear, fmt, h, shortName } from './dom.js';
+import { FOCUS_VIEWS, dependencyTree, kindsText, treeJson, treeMarkdown, treeSummary } from '../data/dependencies.js';
+import { fmt, h, readPlace, restorePlace, shortName } from './dom.js';
 import { host } from '../data/host.js';
 
 const METRICS_BY_LEVEL = {
@@ -37,6 +38,39 @@ function copyText(event, text) {
   }
 }
 
+const MAX_ROWS = 500;
+
+/** Markdown to the clipboard (through the extension in VS Code); refused, the text is shown selected to copy by hand. */
+function copyMarkdown(button, text) {
+  if (host) {
+    host.copy(text);
+    return;
+  }
+
+  const fallback = () => {
+    const area = h('textarea', { class: 'copy-fallback', readonly: true, rows: 6 });
+    area.value = text;
+    button.closest('.section').append(area);
+    area.select();
+    button.textContent = 'Press Ctrl+C';
+  };
+  try {
+    const result = navigator.clipboard?.writeText(text);
+    if (result) result.then(() => (button.textContent = 'Copied'), fallback);
+    else fallback();
+  } catch {
+    fallback();
+  }
+}
+
+/** A save dialog in VS Code, a download elsewhere. */
+function saveJson(name, content) {
+  if (host) return host.save(name, content, 'application/json');
+  const a = h('a', { href: URL.createObjectURL(new Blob([content], { type: 'application/json' })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 const TAG_CLASS = { 'in-cycle': 'danger', hotspot: 'danger', unused: 'warn', test: 'ok', 'test-project': 'ok', entrypoint: 'ok' };
 
 /** Right-hand panel describing the selected node and its relationships. */
@@ -51,11 +85,20 @@ export class DetailsPanel {
     this.node = null;
   }
 
+  /** Empties the panel, all but its resize handle. */
+  empty() {
+    for (const child of [...this.el.children]) if (!child.classList.contains('resize-handle')) child.remove();
+    return this.el;
+  }
+
   show(node, unitLevel) {
+    // The same element shown again (another highlight, a live update): the reader keeps their place in it.
+    const same = this.node?.id === node.id && !this.el.classList.contains('hidden');
+    const place = same ? readPlace(this.el, this.el.querySelector('.body')) : null;
     this.node = node;
     const app = this.app;
     const model = app.model;
-    clear(this.el).classList.remove('hidden');
+    this.empty().classList.remove('hidden');
 
     const color = kindColor(node.kind);
     this.el.append(
@@ -135,8 +178,11 @@ export class DetailsPanel {
       buttons.push(h('button', { class: 'small', onClick: () => app.drill(node.id) }, `Show ${words.member[1].toLowerCase()} ⤵`));
     }
 
+    if (!app.isHidden(node)) buttons.push(h('button', { class: 'small', title: 'Take it off the map with its links (H) · Filters › Hidden shows it again', onClick: () => app.hide(node.id) }, 'Hide'));
     if (buttons.length) body.append(h('div', { class: 'btns' }, buttons));
     if (app.statusLine) body.append(h('div', { class: 'small muted' }, app.statusLine));
+    const mode = app.selection?.nodeId === node.id ? app.selection.mode : null;
+    if (mode === 'dependencies' || mode === 'dependents') this.dependencySection(body, node, mode);
 
     this.diSection(body, node);
     this.couplingSection(body, node);
@@ -163,6 +209,78 @@ export class DetailsPanel {
 
       body.append(section);
     }
+
+    if (place) restorePlace(this.el, place, body);
+  }
+
+  /**
+   * Dependencies ↓ / Impact ↑ as a tree over the whole map: what it holds, the first step open, deeper ones folded.
+   * Show only these, Markdown and JSON take every element, also those past the rows drawn.
+   */
+  dependencySection(body, node, direction) {
+    const app = this.app;
+    const model = app.model;
+    const tree = dependencyTree(model, node.id, app.state, direction);
+    if (!tree?.start.length) return;
+    const section = h('div', { class: 'section deps' },
+      h('h3', { title: 'Over the whole map, at the map\'s level, with the relationships enabled in Filters (change coupling aside)' }, direction === 'dependencies' ? 'Dependencies ↓' : 'Impact ↑'),
+      h('div', { class: 'small muted' }, treeSummary(model, tree)),
+    );
+    const buttons = [];
+    const s = app.state;
+    if (tree.found && FOCUS_VIEWS.has(s.view)) {
+      const shown = s.focus?.root === node.id && s.focus.direction === direction;
+      buttons.push(shown
+        ? h('button', { class: 'small', onClick: () => app.showAll() }, 'Show all')
+        : h('button', { class: 'small primary', title: 'Keep only these on the map', onClick: () => app.showOnly(node.id, direction) }, 'Show only these'));
+    }
+
+    if (tree.found) {
+      const name = `${node.name.replace(/[^\w.-]+/g, '_')}.${direction}`;
+      buttons.push(h('button', { class: 'small', title: 'An indented list: name, namespace, relationship, file:line', onClick: (e) => copyMarkdown(e.currentTarget, treeMarkdown(model, tree)) }, 'Copy as Markdown'));
+      // Downloads are blocked inside sandboxed frames (embedded previews), as for Data › Download JSON.
+      if (host || window.self === window.top) buttons.push(h('button', { class: 'small', title: 'Format codemap-dependencies (see the docs)', onClick: () => saveJson(`${name}.json`, treeJson(model, tree)) }, 'Save as JSON'));
+    }
+
+    if (buttons.length) section.append(h('div', { class: 'btns' }, buttons));
+    if (tree.found) section.append(this.dependencyList(tree, tree.start.length === 1 ? tree.start[0] : null));
+    body.append(section);
+  }
+
+  /** One step of the tree: the elements reached from `parent` (from the start when it is several elements). */
+  dependencyList(tree, parent) {
+    const list = h('div', { class: 'dep-list' });
+    const items = parent ? tree.children.get(parent) ?? [] : tree.start.flatMap((id) => tree.children.get(id) ?? []);
+    for (const item of items.slice(0, MAX_ROWS)) {
+      const n = item.node;
+      const row = [
+        h('span', { class: 'dot', style: { background: kindColor(n.kind) } }),
+        h('a', { href: '#', class: 'name', title: `${n.fullName ?? n.name} · show it on the map`, onClick: (e) => (e.preventDefault(), this.showOnMap(n.id)) }, shortName(n)),
+        h('span', { class: 'via' }, kindsText(item.kinds)),
+      ];
+      const deeper = tree.children.get(item.id)?.length;
+      if (!deeper) {
+        list.append(h('div', { class: 'dep-row' }, row));
+        continue;
+      }
+
+      // Deeper steps are folded and drawn when opened.
+      const fold = h('details', { class: 'dep', 'data-key': item.id }, h('summary', { class: 'dep-row' }, row, h('span', { class: 'count' }, deeper)));
+      fold.addEventListener('toggle', () => {
+        if (fold.open && !fold.querySelector(':scope > .dep-list')) fold.append(this.dependencyList(tree, item.id));
+      });
+      list.append(fold);
+    }
+
+    if (items.length > MAX_ROWS) list.append(h('div', { class: 'small faint' }, `… ${items.length - MAX_ROWS} more here: the Markdown and the JSON have all of them`));
+    return list;
+  }
+
+  /** A row of the tree: the camera goes to it when it is on the map, else the map shows it. */
+  showOnMap(id) {
+    const app = this.app;
+    if (app.view.byId?.has(id)) app.view.focus(id);
+    else app.reveal(id);
   }
 
   /** How the container builds this type: registrations, what its constructor receives, problems. */
@@ -262,9 +380,12 @@ export class DetailsPanel {
     );
     for (const entry of entries.slice(0, 60)) {
       const n = entry.node;
+      // Hidden ones stay listed (it is the code's relationship), faint: a click shows them again.
+      const hidden = this.app.isHidden(n);
       details.append(
-        h('div', { class: 'rel-item', title: n.fullName ?? n.name, onClick: () => this.app.reveal(n.id) },
+        h('div', { class: hidden ? 'rel-item is-hidden' : 'rel-item', title: n.fullName ?? n.name, onClick: () => this.app.reveal(n.id) },
           h('span', { class: 'name' }, shortName(n)),
+          hidden ? h('span', { class: 'chip' }, 'hidden') : null,
           entry.weight !== '' ? h('span', { class: 'w' }, entry.weight) : null,
         ),
       );

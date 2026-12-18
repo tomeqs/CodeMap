@@ -61,9 +61,10 @@ export function buildDiGraph(model, state) {
     }
   }
 
+  const hidden = model.hiddenMask(state.hidden);
   const units = [...lifetimeOf.keys()]
     .map((id) => model.get(id))
-    .filter((n) => n && (state.showTests || !n.isTest) && !state.hiddenProjects?.has(n.projectNode?.id));
+    .filter((n) => n && (state.showTests || !n.isTest) && !state.hiddenProjects?.has(n.projectNode?.id) && !hidden?.[n.idx]);
   const visible = new Set(units.map((u) => u.id));
   const present = LIFETIMES.filter((l) => units.some((u) => lifetimeOf.get(u.id) === l.id));
   const indexOf = new Map(present.map((l, i) => [l.id, i]));

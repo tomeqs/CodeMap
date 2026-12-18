@@ -137,9 +137,10 @@ export class ZoomView extends GalaxyView {
     let layout = this.memberLayout.get(type.id);
     if (layout) return layout.members;
     const state = this.state;
+    const hidden = this.model.hiddenMask(state.hidden);
     const members = this.model
       .childrenOf(type.id)
-      .filter((m) => m.level === 'member' && (state.showTests || !m.isTest))
+      .filter((m) => m.level === 'member' && (state.showTests || !m.isTest) && !hidden?.[m.idx])
       .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name));
     // Members on a sphere around their type (a golden spiral keeps the kinds together).
     const center = this.info.get(type.id);
