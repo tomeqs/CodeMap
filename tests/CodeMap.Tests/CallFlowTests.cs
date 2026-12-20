@@ -37,4 +37,72 @@ public class CallFlowTests
         var expected = File.ReadAllText(Path.Combine(golden, name + ".flows.txt")).ReplaceLineEndings("\n");
         Assert.Equal(expected, sb.ToString());
     }
+
+    [Fact]
+    public void A_creation_shows_what_its_constructor_calls()
+    {
+        using var ws = new TestWorkspace().Project("App").File("App/Code.cs", """
+            namespace App;
+            public static class Log { public static void Write(string text) { } }
+            public class Animal { protected Animal(string name) { Log.Write(name); } }
+            public class Dog : Animal
+            {
+                public Dog() : this("Rex") { }
+                public Dog(string name) : base(name) { }
+                public void Bark() { }
+            }
+            public class Plain { public Plain() { } }
+            public class Kennel
+            {
+                public void Fill()
+                {
+                    var dog = new Dog();
+                    var plain = new Plain();
+                    dog.Bark();
+                    Again();
+                }
+
+                private void Again() { var other = new Dog(); }
+            }
+            """);
+        var graph = ws.Analyze();
+        var flows = new CallFlow(new GraphIndex(graph));
+
+        var flow = flows.Build(new[] { "M:App.Kennel.Fill" });
+
+        var root = Assert.Single(flow.Tree);
+        var dog = root.Children.First(c => c.Kind == "create" && c.Id == "T:App.Dog");
+        Assert.Equal(new[] { "M:App.Dog.#ctor" }, dog.Children.Select(c => c.Id));
+        Assert.Equal(new[] { "M:App.Dog.#ctor(System.String)" }, dog.Children[0].Children.Select(c => c.Id));
+        // Constructors are methods of the flow; the creations are not calls next to them.
+        Assert.Equal(
+            new[] { "M:App.Kennel.Fill", "M:App.Dog.#ctor", "M:App.Dog.#ctor(System.String)", "M:App.Animal.#ctor(System.String)", "M:App.Log.Write(System.String)", "M:App.Plain.#ctor", "M:App.Dog.Bark", "M:App.Kennel.Again" },
+            flow.Methods.Select(m => m.Id));
+        Assert.DoesNotContain(root.Children, c => c.Kind == "call" && c.Node.Kind == "constructor");
+        Assert.Equal("""
+            sequenceDiagram
+                autonumber
+                participant P0 as Kennel
+                participant P1 as Dog
+                participant P2 as Animal
+                participant P3 as Log
+                Note over P0: Fill()
+                P0-)P1: new Dog
+                activate P1
+                P1->>P1: Dog()
+                activate P1
+                P1->>P2: Animal()
+                activate P2
+                P2->>P3: Write()
+                deactivate P2
+                deactivate P1
+                deactivate P1
+                P0->>P1: Bark()
+                P0->>P0: Again()
+                activate P0
+                P0-)P1: new Dog (see above)
+                deactivate P0
+
+            """.ReplaceLineEndings("\n"), flows.ToMermaid(root));
+    }
 }

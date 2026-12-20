@@ -1,5 +1,5 @@
-## T:Booking.Api.Controllers.ReservationsController (controller, reach 24): M:Booking.Api.Controllers.ReservationsController.Cancel(System.Guid), M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest), M:Booking.Api.Controllers.ReservationsController.Get(System.Guid), M:Booking.Api.Controllers.ReservationsController.List
-methods 24, types 14, depth 3, truncated false
+## T:Booking.Api.Controllers.ReservationsController (controller, reach 25): M:Booking.Api.Controllers.ReservationsController.Cancel(System.Guid), M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest), M:Booking.Api.Controllers.ReservationsController.Get(System.Guid), M:Booking.Api.Controllers.ReservationsController.List
+methods 25, types 14, depth 3, truncated false
 sequenceDiagram
     autonumber
     participant P0 as ReservationsController

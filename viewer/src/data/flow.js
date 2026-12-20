@@ -32,7 +32,10 @@ function ownerOf(node) {
   return node?.ownerNode ?? node?.typeNode ?? null;
 }
 
-/** Indexes the model once: calls in source order, implementations of abstract members, DI wiring. */
+/**
+ * Indexes the model once: calls in source order, the constructors each creation runs, implementations of
+ * abstract members, DI wiring.
+ */
 export function flowIndex(model) {
   if (model._flowIndex) return model._flowIndex;
   const calls = new Map();
@@ -47,8 +50,25 @@ export function flowIndex(model) {
     }
   }
 
-  for (const list of calls.values()) {
+  // `new X(…)` also calls X's constructor: the constructor runs under that creation, not next to it as a call.
+  const constructors = new Map();
+  for (const [source, list] of calls) {
     list.sort((a, b) => (a.line || 1e9) - (b.line || 1e9) || (a.kind === b.kind ? 0 : a.kind === 'instantiates' ? -1 : 1) || cmp(a.target, b.target));
+    const created = new Set(list.filter((e) => e.kind === 'instantiates').map((e) => e.target));
+    if (!created.size) continue;
+    const kept = [];
+    for (const e of list) {
+      const target = e.kind === 'calls' ? model.get(e.target) : null;
+      if (target?.kind === 'constructor' && created.has(target.parent)) {
+        const key = source + '\u0000' + target.parent;
+        if (!constructors.has(key)) constructors.set(key, []);
+        constructors.get(key).push(e);
+      } else {
+        kept.push(e);
+      }
+    }
+
+    calls.set(source, kept);
   }
 
   const injected = new Map();
@@ -56,7 +76,7 @@ export function flowIndex(model) {
     if (d.implementations?.length) injected.set(d.consumer + '\u0000' + d.service, { implementations: d.implementations, many: !!d.many });
   }
 
-  model._flowIndex = { calls, implementors, injected };
+  model._flowIndex = { calls, constructors, implementors, injected };
   return model._flowIndex;
 }
 
@@ -67,7 +87,8 @@ function isAbstractMember(node) {
 /**
  * @param roots method ids (a type id expands to its entry methods)
  * @returns {{ roots: object[], tree: object[], nodes: Map, links: object[], depthOf: Map, stats: object }}
- *   tree nodes: { id, node, kind: 'call'|'create', line, children, dispatch?, repeat?, recursive?, truncated? }
+ *   tree nodes: { id, node, kind: 'call'|'create', line, children, dispatch?, repeat?, recursive?, truncated? };
+ *   the children of a creation are the constructors it runs
  */
 export function buildCallFlow(model, rootIds, { maxDepth = 8, maxNodes = 600, showTests = true, hiddenProjects = new Set(), hidden = null } = {}) {
   const index = flowIndex(model);
@@ -111,7 +132,9 @@ export function buildCallFlow(model, rootIds, { maxDepth = 8, maxNodes = 600, sh
       const target = model.get(call.target);
       if (!visible(target)) continue;
       if (call.kind === 'instantiates') {
-        t.children.push({ id: target.id, node: target, kind: 'create', line: call.line ?? 0, children: [] });
+        // Its children are the constructors it runs.
+        const constructors = (index.constructors.get(id + '\u0000' + target.id) ?? []).filter((c) => visible(model.get(c.target)));
+        t.children.push({ id: target.id, node: target, kind: 'create', line: call.line ?? 0, children: constructors.map((c) => expand(c.target, depth + 1, path, c.line ?? 0)) });
         continue;
       }
 
@@ -199,11 +222,10 @@ function flowGraph(tree) {
   };
 
   const visit = (t, depth) => {
-    if (t.kind === 'create') return;
     nodes.set(t.id, t.node);
     if (!(depthOf.get(t.id) <= depth)) depthOf.set(t.id, depth);
-    for (const child of t.children) {
-      if (child.kind === 'create') continue;
+    // A creation is not a method; the constructors it runs are, called from here.
+    for (const child of t.children.flatMap((c) => (c.kind === 'create' ? c.children : [c]))) {
       link(t.id, child.id, 'calls', !!child.recursive);
       visit(child, depth + 1);
     }
@@ -249,7 +271,8 @@ export function findEntryPoints(model, { limit = 40 } = {}) {
 /**
  * Flattens one flow tree into sequence-diagram steps. Participants are types; a call through an
  * interface goes straight to the implementation (labelled with the interface), several possible
- * implementations become an `alt` block. Object creation is shown only for types that also take part.
+ * implementations become an `alt` block. Object creation is shown only for types that also take part; what a
+ * constructor calls is shown under its creation.
  */
 export function sequenceOf(root) {
   const participants = [];
@@ -267,7 +290,8 @@ export function sequenceOf(root) {
   // Participants first, so creations can be filtered to types that are called.
   const called = new Set();
   const collect = (t) => {
-    if (t.kind === 'create') return;
+    // A creation takes part through the constructors it runs, when they call anything.
+    if (t.kind === 'create') return t.children.filter(runs).forEach(collect);
     called.add((ownerOf(t.node) ?? t.node).id);
     t.children.forEach(collect);
     t.dispatch?.targets.forEach(collect);
@@ -278,7 +302,7 @@ export function sequenceOf(root) {
   const walk = (t, from) => {
     for (const child of t.children) {
       if (child.kind === 'create') {
-        if (called.has(child.node.id)) steps.push({ type: 'create', from, to: participant(child.node), label: `new ${child.node.name}`, id: child.id });
+        if (called.has(child.node.id)) create(child, from);
         continue;
       }
 
@@ -308,16 +332,27 @@ export function sequenceOf(root) {
 
   const message = (t, from, label, via) => {
     const to = participant(t.node);
-    const note = t.recursive ? 'recursion' : t.repeat ? 'see above' : t.truncated ? '…' : null;
-    steps.push({ type: 'call', from, to, label, via, id: t.id, note });
-    if (t.children.length) {
-      const mark = steps.length;
-      steps.push({ type: 'activate', at: to });
-      walk(t, to);
-      // Only hidden creations inside: no activation bar.
-      if (steps.length === mark + 1) steps.pop();
-      else steps.push({ type: 'deactivate', at: to });
-    }
+    steps.push({ type: 'call', from, to, label, via, id: t.id, note: noteOf(t) });
+    if (t.children.length) activation(to, [t]);
+  };
+
+  // `new X`, then what X's constructors call, on X's activation bar; a constructor followed earlier is "see above".
+  const create = (t, from) => {
+    const to = participant(t.node);
+    const constructors = t.children.filter(runs);
+    const note = constructors.length && constructors.every((c) => !c.children.length) ? noteOf(constructors[0]) : null;
+    steps.push({ type: 'create', from, to, label: `new ${t.node.name}`, id: t.id, note });
+    const bodies = constructors.filter((c) => c.children.length);
+    if (bodies.length) activation(to, bodies);
+  };
+
+  const activation = (at, callers) => {
+    const mark = steps.length;
+    steps.push({ type: 'activate', at });
+    for (const t of callers) walk(t, at);
+    // Only hidden creations inside: no activation bar.
+    if (steps.length === mark + 1) steps.pop();
+    else steps.push({ type: 'deactivate', at });
   };
 
   const start = participant(root.node);
@@ -342,7 +377,7 @@ export function toMermaid(root) {
         lines.push(`${indent}P${s.from}->>P${s.to}: ${esc(s.label + (s.via ? ` [${s.via}]` : '') + (s.note ? ` (${s.note})` : ''))}`);
         break;
       case 'create':
-        lines.push(`${indent}P${s.from}-)P${s.to}: ${esc(s.label)}`);
+        lines.push(`${indent}P${s.from}-)P${s.to}: ${esc(s.label + (s.note ? ` (${s.note})` : ''))}`);
         break;
       case 'activate':
         lines.push(`${indent}activate P${s.at}`);
@@ -366,6 +401,15 @@ export function toMermaid(root) {
   }
 
   return lines.join('\n') + '\n';
+}
+
+function noteOf(t) {
+  return t.recursive ? 'recursion' : t.repeat ? 'see above' : t.truncated ? '…' : null;
+}
+
+/** A constructor step that calls anything (or would, but was followed earlier or cut off). */
+function runs(t) {
+  return t.children.length > 0 || !!t.repeat || !!t.truncated || !!t.recursive;
 }
 
 function cmp(a, b) {

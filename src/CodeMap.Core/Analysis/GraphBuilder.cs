@@ -171,7 +171,28 @@ internal sealed class GraphBuilder
     {
         var docId = symbol.GetDocumentationCommentId();
         if (string.IsNullOrEmpty(docId) || symbol.ContainingAssembly == null) return null;
-        return symbol.ContainingAssembly.Name + "|" + docId;
+        return symbol.ContainingAssembly.Name + "|" + FileLocalId(symbol, docId);
+    }
+
+    /// <summary>
+    /// Two files may each declare a <c>file class Helper</c>: the doc-ids are the same, the types are not. The name of
+    /// the file goes after the type's name, in the type's id and in the ids of all it contains:
+    /// <c>T:App.Helper~FileB</c>, <c>M:App.Helper~FileB.Go</c>.
+    /// </summary>
+    private static string FileLocalId(ISymbol symbol, string docId)
+    {
+        INamedTypeSymbol? fileLocal = null;
+        for (var type = symbol as INamedTypeSymbol ?? symbol.ContainingType; type != null; type = type.ContainingType)
+        {
+            if (type.IsFileLocal) fileLocal = type;
+        }
+
+        if (fileLocal?.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree.FilePath is not { Length: > 0 } path) return docId;
+        var typeName = fileLocal.GetDocumentationCommentId()![2..];
+        if (docId.Length < 2 + typeName.Length || string.CompareOrdinal(docId, 2, typeName, 0, typeName.Length) != 0) return docId;
+        var file = new string(Path.GetFileNameWithoutExtension(path).Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
+        var end = 2 + typeName.Length;
+        return docId[..end] + "~" + file + docId[end..];
     }
 
     public static ISymbol Normalize(ISymbol symbol)

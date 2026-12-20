@@ -12,7 +12,7 @@ namespace CodeMap.Insights;
 /// </summary>
 public sealed class CallFlow
 {
-    /// <summary>One step of a flow tree: a call (or a <c>create</c>) of a member, with what it calls in turn.</summary>
+    /// <summary>One step of a flow tree: a call of a member, with what it calls in turn, or a <c>create</c>, with the constructors it runs.</summary>
     public sealed class Step
     {
         public required string Id { get; init; }
@@ -87,6 +87,7 @@ public sealed class CallFlow
 
     private readonly GraphIndex _index;
     private readonly Dictionary<string, List<GraphEdge>> _calls = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Source, string Type), List<GraphEdge>> _constructors = new();
     private readonly Dictionary<string, List<string>> _implementors = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Consumer, string Service), (List<string> Implementations, bool Many)> _injected = new();
     private readonly HashSet<string> _testProjects;
@@ -108,13 +109,35 @@ public sealed class CallFlow
             }
         }
 
+        // `new X(…)` also calls X's constructor: the constructor runs under that creation, not next to it as a call.
         foreach (var key in _calls.Keys.ToList())
         {
-            _calls[key] = _calls[key]
+            var sorted = _calls[key]
                 .OrderBy(e => e.Line == 0 ? 1e9 : e.Line)
                 .ThenBy(e => e.Kind == EdgeKinds.Instantiates ? 0 : 1)
                 .ThenBy(e => e.Target, StringComparer.Ordinal)
                 .ToList();
+            var created = sorted.Where(e => e.Kind == EdgeKinds.Instantiates).Select(e => e.Target).ToHashSet(StringComparer.Ordinal);
+            if (created.Count > 0)
+            {
+                var kept = new List<GraphEdge>();
+                foreach (var e in sorted)
+                {
+                    if (e.Kind == EdgeKinds.Calls && index.Node(e.Target) is { Kind: NodeKinds.Constructor, Parent: { } type } && created.Contains(type))
+                    {
+                        if (!_constructors.TryGetValue((key, type), out var constructors)) _constructors[(key, type)] = constructors = new List<GraphEdge>();
+                        constructors.Add(e);
+                    }
+                    else
+                    {
+                        kept.Add(e);
+                    }
+                }
+
+                sorted = kept;
+            }
+
+            _calls[key] = sorted;
         }
 
         foreach (var d in index.Graph.Analysis.Di?.Dependencies ?? new List<DiDependency>())
@@ -186,7 +209,14 @@ public sealed class CallFlow
                 if (!Visible(target)) continue;
                 if (call.Kind == EdgeKinds.Instantiates)
                 {
-                    step.Children.Add(new Step { Id = target!.Id, Node = target, Kind = "create", Line = call.Line });
+                    // Its children are the constructors it runs.
+                    var create = new Step { Id = target!.Id, Node = target, Kind = "create", Line = call.Line };
+                    foreach (var constructor in _constructors.GetValueOrDefault((id, target.Id)) ?? new List<GraphEdge>())
+                    {
+                        if (Visible(_index.Node(constructor.Target))) create.Children.Add(Expand(constructor.Target, depth + 1, path, constructor.Line));
+                    }
+
+                    step.Children.Add(create);
                     continue;
                 }
 
@@ -215,10 +245,10 @@ public sealed class CallFlow
         var depthOf = new Dictionary<string, int>(StringComparer.Ordinal);
         void Visit(Step step, int depth)
         {
-            if (step.Kind == "create") return;
             if (!depthOf.ContainsKey(step.Id)) methods.Add(step.Node);
             if (!depthOf.TryGetValue(step.Id, out var known) || depth < known) depthOf[step.Id] = depth;
-            foreach (var child in step.Children.Where(c => c.Kind != "create")) Visit(child, depth + 1);
+            // A creation is not a method; the constructors it runs are, called from here.
+            foreach (var child in step.Children.SelectMany(c => c.Kind == "create" ? c.Children : new List<Step> { c })) Visit(child, depth + 1);
             foreach (var target in step.Dispatch?.Targets ?? new List<Step>()) Visit(target, depth);
         }
 
@@ -309,7 +339,8 @@ public sealed class CallFlow
     /// <summary>
     /// Mermaid <c>sequenceDiagram</c> text for one flow tree. Participants are types; a call through an interface goes
     /// straight to the implementation (labelled with the interface), several possible implementations become an
-    /// <c>alt</c> block, IEnumerable injection a <c>loop</c>. Object creation is shown only for types that also take part.
+    /// <c>alt</c> block, IEnumerable injection a <c>loop</c>. Object creation is shown only for types that also take part;
+    /// what a constructor calls is shown under its creation.
     /// </summary>
     public string ToMermaid(Step root)
     {
@@ -330,7 +361,13 @@ public sealed class CallFlow
         var called = new HashSet<string>(StringComparer.Ordinal);
         void Collect(Step t)
         {
-            if (t.Kind == "create") return;
+            // A creation takes part through the constructors it runs, when they call anything.
+            if (t.Kind == "create")
+            {
+                foreach (var constructor in t.Children.Where(Runs)) Collect(constructor);
+                return;
+            }
+
             called.Add((OwnerOf(t.Node) ?? t.Node).Id);
             foreach (var child in t.Children) Collect(child);
             foreach (var target in t.Dispatch?.Targets ?? new List<Step>()) Collect(target);
@@ -342,15 +379,29 @@ public sealed class CallFlow
         void Message(Step t, int from, string label, string? via = null)
         {
             var to = Participant(t.Node);
-            var note = t.Recursive ? "recursion" : t.Repeat ? "see above" : t.Truncated ? "…" : null;
-            steps.Add(new SeqStep("call", From: from, To: to, Label: label, Via: via, Note: note));
-            if (t.Children.Count == 0) return;
+            steps.Add(new SeqStep("call", From: from, To: to, Label: label, Via: via, Note: NoteOf(t)));
+            if (t.Children.Count > 0) Activation(to, new List<Step> { t });
+        }
+
+        // `new X`, then what X's constructors call, on X's activation bar; a constructor followed earlier is "see above".
+        void Create(Step t, int from)
+        {
+            var to = Participant(t.Node);
+            var constructors = t.Children.Where(Runs).ToList();
+            var note = constructors.Count > 0 && constructors.All(c => c.Children.Count == 0) ? NoteOf(constructors[0]) : null;
+            steps.Add(new SeqStep("create", From: from, To: to, Label: $"new {t.Node.Name}", Note: note));
+            var bodies = constructors.Where(c => c.Children.Count > 0).ToList();
+            if (bodies.Count > 0) Activation(to, bodies);
+        }
+
+        void Activation(int at, List<Step> callers)
+        {
             var mark = steps.Count;
-            steps.Add(new SeqStep("activate", At: to));
-            Walk(t, to);
+            steps.Add(new SeqStep("activate", At: at));
+            foreach (var t in callers) Walk(t, at);
             // Only hidden creations inside: no activation bar.
             if (steps.Count == mark + 1) steps.RemoveAt(steps.Count - 1);
-            else steps.Add(new SeqStep("deactivate", At: to));
+            else steps.Add(new SeqStep("deactivate", At: at));
         }
 
         void Walk(Step t, int from)
@@ -359,7 +410,7 @@ public sealed class CallFlow
             {
                 if (child.Kind == "create")
                 {
-                    if (called.Contains(child.Node.Id)) steps.Add(new SeqStep("create", From: from, To: Participant(child.Node), Label: $"new {child.Node.Name}"));
+                    if (called.Contains(child.Node.Id)) Create(child, from);
                     continue;
                 }
 
@@ -409,7 +460,7 @@ public sealed class CallFlow
             {
                 case "start": lines.Add($"{indent}Note over P{s.At}: {Esc(s.Label)}"); break;
                 case "call": lines.Add($"{indent}P{s.From}->>P{s.To}: {Esc(s.Label + (string.IsNullOrEmpty(s.Via) ? "" : $" [{s.Via}]") + (s.Note != null ? $" ({s.Note})" : ""))}"); break;
-                case "create": lines.Add($"{indent}P{s.From}-)P{s.To}: {Esc(s.Label)}"); break;
+                case "create": lines.Add($"{indent}P{s.From}-)P{s.To}: {Esc(s.Label + (s.Note != null ? $" ({s.Note})" : ""))}"); break;
                 case "activate": lines.Add($"{indent}activate P{s.At}"); break;
                 case "deactivate": lines.Add($"{indent}deactivate P{s.At}"); break;
                 case "alt" or "loop":
@@ -428,6 +479,11 @@ public sealed class CallFlow
         foreach (var line in lines) sb.Append(line).Append('\n');
         return sb.ToString();
     }
+
+    private static string? NoteOf(Step t) => t.Recursive ? "recursion" : t.Repeat ? "see above" : t.Truncated ? "…" : null;
+
+    /// <summary>A constructor step that calls anything (or would, but was followed earlier or cut off).</summary>
+    private static bool Runs(Step t) => t.Children.Count > 0 || t.Repeat || t.Truncated || t.Recursive;
 
     // ------------------------------------------------------------------ the viewer's notions of owner and test
 
