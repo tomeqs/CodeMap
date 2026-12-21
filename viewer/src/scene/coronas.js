@@ -68,6 +68,7 @@ export class Coronas {
 
   /** Hops from the selected unit (-1: the wave does not reach it); null clears all. Uploads. */
   setHops(hopOf) {
+    if (!this.hops) return; // nothing built yet (an empty view)
     this.hops.array.fill(-1);
     if (hopOf) for (const [index, hop] of hopOf) this.hops.array[index] = hop;
     flush(this.hops, 1);

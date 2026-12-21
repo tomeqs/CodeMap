@@ -543,7 +543,9 @@ export class GalaxyView {
 
   setUnitColor(u) {
     const h = this.highlight;
-    this.model.colorOf(u.node, this.state?.colorMode ?? 'project', color);
+    const tint = this.tints?.get(u.id);
+    if (tint) color.copy(tint);
+    else this.model.colorOf(u.node, this.state?.colorMode ?? 'project', color);
     let factor = u.ghost ? 0.45 : 1;
     if (h) {
       if (h.primary === u.id) factor = 1.25;
@@ -823,7 +825,9 @@ export class GalaxyView {
       n++;
     }
 
-    items.unshift(...this.extraLabels());
+    // Fixed labels (layer names) win the placement, unless the names of the units matter more (the Trace view).
+    if (this.unitLabelsFirst) items.push(...this.extraLabels());
+    else items.unshift(...this.extraLabels());
     this.labels.render(items, 140);
   }
 
