@@ -372,4 +372,128 @@ internal static partial class Tools
                 }).ToList(),
             };
         });
+
+    // ------------------------------------------------------------------ stack_trace
+
+    private static readonly ToolDef StackTraceTool = new("stack_trace", "Stack trace on the map",
+        "Reads a .NET stack trace (Exception.ToString(), a log, a crash report; localized traces too) against the map. Each frame gets " +
+        "its member in the code, with lambdas, async and iterator state machines, local functions, accessors and constructors taken back " +
+        "to the member they belong to, and its file:line in the map's paths; runs of .NET and package frames are collapsed. Also: the chain " +
+        "of calls in the code from the entry down to where it was thrown (inner exceptions continue the chain of the one that wraps them), " +
+        "the throw sites, and a Mermaid sequence diagram. The ids work with describe_node, call_flow and render_map's highlight.",
+        """
+        {"type":"object","required":["trace"],"properties":{
+          "trace":{"type":"string","description":"The text with the exception and its 'at …' lines (several traces, as in a log, are fine)."},
+          "mermaid":{"type":"boolean","description":"Sequence diagrams of the chains (default true)."},
+          "graph":{"type":"string","description":"current (default), previous, a baseline name or a .codemap.json path."}
+        }}
+        """,
+        async (call, ct) =>
+        {
+            var s = await call.Session.GraphAsync(call.String("graph"), ct).ConfigureAwait(false);
+            var trace = s.Traces.Build(call.Required("trace"));
+            if (trace.Stats.Frames == 0)
+                throw new ToolException("No stack frames in 'trace': give the text of the exception with its 'at Namespace.Type.Method(…) in File.cs:line N' lines.");
+
+            string Name(GraphNode n) => s.Flow.OwnerOf(n) is { } owner && owner != n ? $"{owner.Name}.{n.Name}" : n.Name;
+            string? Notes(StackTraceMap.Frame f) => string.Join("; ", new[]
+            {
+                f.Note,
+                f.Status == "file" ? "found by its file and line: the trace's method is not on the map (renamed since the build?)" : null,
+                f.Status == "missing" ? "its file is not on the map (generated code, or code this map does not cover)" : null,
+                f.LineOutside ? $"line {f.Line} is outside it: the code changed since the build" : null,
+            }.Where(n => n != null)) is { Length: > 0 } text ? text : null;
+
+            List<object> Rows(StackTraceMap.TraceException e)
+            {
+                var rows = new List<object>();
+                for (var i = 0; i < e.Frames.Count; i++)
+                {
+                    var f = e.Frames[i];
+                    if (f.Status == "outside")
+                    {
+                        // A run of frames of one library: one row.
+                        var j = i;
+                        while (j + 1 < e.Frames.Count && e.Frames[j + 1].Status == "outside" && e.Frames[j + 1].Group == f.Group) j++;
+                        rows.Add(new { frame = i + 1, to = j > i ? j + 1 : (int?)null, status = f.Status, of = f.Group });
+                        i = j;
+                        continue;
+                    }
+
+                    rows.Add(new
+                    {
+                        frame = i + 1,
+                        status = f.Status,
+                        call = s.Traces.FrameLabel(f),
+                        id = f.Node?.Id,
+                        kind = f.Node?.Kind,
+                        signature = f.Node?.Signature,
+                        at = StackTraceMap.Where(f)?.ToString(),
+                        note = Notes(f),
+                    });
+                }
+
+                return rows;
+            }
+
+            var throwsOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            object Chain(CallFlow.Step step)
+            {
+                if (step.Throws != null) throwsOf.TryAdd(step.Id, step.Throws);
+                var via = trace.ViaOf(step);
+                return new
+                {
+                    call = Name(step.Node),
+                    id = step.Id,
+                    at = trace.FramesOf(step).Select(f => StackTraceMap.Where(f)?.ToString()).Where(w => w != null).Distinct().ToList(),
+                    through = via > 0 ? $"{via} frame{(via == 1 ? "" : "s")} outside the code" : null,
+                    throws = step.Throws,
+                    recursive = step.Recursive ? true : (bool?)null,
+                    calls = step.Children.Count > 0 ? step.Children.Select(Chain).ToList() : null,
+                };
+            }
+
+            var mermaid = call.Bool("mermaid", true);
+            var chains = trace.Roots.Select(r => new
+            {
+                title = r.Title,
+                exception = r.Exception.Index,
+                mermaid = mermaid ? s.Flow.ToMermaid(r.Step) : null,
+                chain = Chain(r.Step),
+            }).ToList();
+
+            object Site(string id)
+            {
+                var node = s.Index.Node(id)!;
+                // The frame nearest to the throw: of the innermost exception, the topmost.
+                var frame = trace.FramesOf(id).OrderByDescending(f => trace.Exceptions[f.Exception].Depth).ThenBy(f => f.Index).FirstOrDefault();
+                return new { id, call = Name(node), at = frame != null ? StackTraceMap.Where(frame)?.ToString() : Answers.At(node), throws = throwsOf.GetValueOrDefault(id) };
+            }
+
+            var st = trace.Stats;
+            var first = trace.ThrowSites.FirstOrDefault() ?? trace.WrapSites.FirstOrDefault();
+            return new
+            {
+                summary = trace.Summary,
+                stats = new { exceptions = st.Exceptions, frames = st.Frames, inCode = st.InCode, methods = st.Methods, types = st.Types, depth = st.Depth },
+                warning = st.InCode == 0
+                    ? "No frame is in the analyzed code: the trace comes from other code than this map (analyze the code it came from; its frames name the namespaces)."
+                    : null,
+                throwSites = trace.ThrowSites.Select(Site).ToList(),
+                wrapSites = trace.WrapSites.Count > 0 ? trace.WrapSites.Select(Site).ToList() : null,
+                chains,
+                exceptions = trace.Exceptions.Select(e => new
+                {
+                    index = e.Index,
+                    type = e.Type,
+                    message = e.Message.Length > 0 ? e.Message : null,
+                    innerOf = e.Parent,
+                    frames = Rows(e),
+                }).ToList(),
+                ids = trace.Methods.Select(m => m.Id).ToList(),
+                next = first != null
+                    ? $"describe_node {first} for the method that threw (its code, callers and dependencies); render_map with highlight: ids and focus: {first} to see the trace on the map; call_flow with roots: [{trace.Roots[0].Step.Id}] for all that the entry runs."
+                    : "analyze the code the trace comes from, then stack_trace again.",
+            };
+        });
 }

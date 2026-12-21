@@ -24,6 +24,8 @@ public static class CodeMapMcpServer
            dead code... Each finding has ids of the nodes involved, file:line places and a suggestion.
         4. describe_node / explain_dependency / call_flow / diagram / render_map - drill into a node, the references behind a
            dependency (file:line), what an entry point does, draw it as Mermaid, or look at the 3D map as a picture.
+           stack_trace reads a .NET exception (Exception.ToString(), a log) against the map: each frame's member with its
+           file:line, and the chain of calls from the entry down to where it was thrown. Start a bug from there.
         5. propose_refactorings turns findings into concrete refactorings (steps with file:line, cost, simulator operations,
            and, verified by a simulation, what each really fixes).
         6. simulate tries a refactoring on a copy of the map first (move, invert, extract, split, merge, remove; see
