@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- **C#: a stack trace on the map.** Paste the text of a .NET exception (`Exception.ToString()`, a log, a crash report) with Ctrl+V on the map, or into the box of the new **Trace** view (`T`). Its frames are found on the map and laid out as a chain: the entry at the top, one plane per call, the method that threw at the bottom in red, a method that caught an inner exception and threw the outer one in orange.
+  - Each frame is matched to its method, and compiler-generated names count as the member they belong to: lambdas, async and iterator state machines, local functions, closures, accessors, operators, constructors and static constructors, generic, nested and explicit interface members, top-level statements. Overloads are told apart by their parameter types.
+  - Traces from a build server or a container match by the end of their paths. A method renamed since the build is found by its file and line, and a frame whose line has moved out of its method is flagged.
+  - Inner exceptions, `AggregateException`, async boundaries, Mono's format, logs with several traces, and traces in other languages (.NET Framework's localized `at` and `line`) are read too.
+  - The *Stack trace* panel lists each exception with its frames, with runs of .NET and package frames folded and a filter. A click selects the frame's method, and the details say which frame it is. A double-click opens the line in the editor.
+  - **Sequence diagram** (with *throws …* on the throw site), **Copy as Markdown** (frames with the map's ids and `file:line`, for an issue or a prompt), and **Show only these** (the trace's methods and their types in the other views).
+- **AI agents (MCP): the `stack_trace` tool** reads a trace the same way. It returns each frame's member and `file:line` in the map's paths, the chain from the entry down to the throw site, the throw sites, and a Mermaid sequence diagram, with ids for `describe_node`, `call_flow` and `render_map`.
+
 ## 0.7.1
 
 - **C#: references the map missed, and code listed as unused because of them.** Found by checking the C# map against three test solutions (C# up to 14) and CodeMap's own code.
