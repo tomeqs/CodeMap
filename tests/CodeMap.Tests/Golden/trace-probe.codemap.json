@@ -1,0 +1,1554 @@
+{
+  "format": "codemap",
+  "version": "1.1",
+  "generator": {
+    "name": "codemap",
+    "version": "(version)"
+  },
+  "generatedAt": "(time)",
+  "source": {
+    "path": "(repo)/tests/TraceProbe",
+    "root": "(repo)/tests/TraceProbe",
+    "kind": "directory",
+    "name": "TraceProbe",
+    "languages": [
+      {
+        "id": "csharp",
+        "name": "C#",
+        "levels": {
+          "project": [
+            "Project",
+            "Projects"
+          ],
+          "namespace": [
+            "Namespace",
+            "Namespaces"
+          ],
+          "type": [
+            "Type",
+            "Types"
+          ],
+          "member": [
+            "Member",
+            "Members"
+          ]
+        },
+        "external": "BCL / NuGet"
+      }
+    ]
+  },
+  "stats": {
+    "projects": 1,
+    "namespaces": 2,
+    "types": 11,
+    "members": 31,
+    "packages": 0,
+    "externalTypes": 0,
+    "edges": 44,
+    "files": 3,
+    "lines": 163,
+    "cycles": 0,
+    "edges.calls": 24,
+    "edges.instantiates": 7,
+    "edges.accesses": 6,
+    "edges.implements": 2,
+    "edges.uses": 5
+  },
+  "nodes": [
+    {
+      "id": "project:Probe",
+      "kind": "project",
+      "name": "Probe",
+      "fullName": "Probe.csproj",
+      "project": "project:Probe",
+      "language": "csharp",
+      "signature": "Microsoft.NET.Sdk · net8.0 · Exe",
+      "location": {
+        "file": "Probe.csproj",
+        "line": 1,
+        "endLine": 1
+      },
+      "tags": [
+        "entrypoint"
+      ],
+      "metrics": {
+        "abstractness": 0.091,
+        "ca": 0,
+        "ce": 0,
+        "complexity": 31,
+        "distance": 0.909,
+        "files": 3,
+        "instability": 0,
+        "lines": 163,
+        "loc": 146,
+        "types": 11
+      }
+    },
+    {
+      "id": "namespace:Probe/(global)",
+      "kind": "namespace",
+      "name": "(global)",
+      "fullName": "(global)",
+      "parent": "project:Probe",
+      "project": "project:Probe",
+      "namespace": "(global)",
+      "metrics": {
+        "abstractness": 0,
+        "ca": 0,
+        "ce": 1,
+        "complexity": 3,
+        "distance": 0,
+        "instability": 1,
+        "loc": 37,
+        "types": 1
+      }
+    },
+    {
+      "id": "namespace:Probe/Probe.Orders",
+      "kind": "namespace",
+      "name": "Probe.Orders",
+      "fullName": "Probe.Orders",
+      "parent": "project:Probe",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "metrics": {
+        "abstractness": 0.1,
+        "ca": 1,
+        "ce": 0,
+        "complexity": 28,
+        "distance": 0.9,
+        "instability": 0,
+        "loc": 109,
+        "types": 10
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Extra",
+      "kind": "class",
+      "name": "Extra",
+      "fullName": "Probe.Orders.Extra",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static class Extra",
+      "location": {
+        "file": "Extra.cs",
+        "line": 3,
+        "endLine": 24
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 1,
+        "complexity": 6,
+        "dit": 1,
+        "instability": 0.5,
+        "loc": 22,
+        "maxComplexity": 1,
+        "members": 6,
+        "methods": 6
+      }
+    },
+    {
+      "id": "T:Probe.Orders.IValidator",
+      "kind": "interface",
+      "name": "IValidator",
+      "fullName": "Probe.Orders.IValidator",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public interface IValidator",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 3,
+        "endLine": 3
+      },
+      "metrics": {
+        "ca": 2,
+        "ce": 0,
+        "complexity": 0,
+        "instability": 0,
+        "loc": 1,
+        "maxComplexity": 0,
+        "members": 1,
+        "methods": 1
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Money",
+      "kind": "recordStruct",
+      "name": "Money",
+      "fullName": "Probe.Orders.Money",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "public readonly record struct Money : IEquatable<Money>",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 88,
+        "endLine": 91
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 2,
+        "instability": 0,
+        "loc": 4,
+        "maxComplexity": 2,
+        "members": 2,
+        "methods": 1,
+        "properties": 1
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Order",
+      "kind": "class",
+      "name": "Order",
+      "fullName": "Probe.Orders.Order",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public class Order",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 70,
+        "endLine": 80
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 3,
+        "constructors": 1,
+        "dit": 1,
+        "instability": 0,
+        "loc": 11,
+        "maxComplexity": 2,
+        "members": 3,
+        "properties": 2
+      }
+    },
+    {
+      "id": "T:Probe.Orders.OrderService",
+      "kind": "class",
+      "name": "OrderService",
+      "fullName": "Probe.Orders.OrderService",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public class OrderService : IValidator",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 5,
+        "endLine": 55
+      },
+      "tags": [
+        "service"
+      ],
+      "metrics": {
+        "ca": 2,
+        "ce": 1,
+        "complexity": 13,
+        "dit": 1,
+        "instability": 0.333,
+        "loc": 51,
+        "maxComplexity": 2,
+        "members": 11,
+        "methods": 11
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Outer",
+      "kind": "class",
+      "name": "Outer",
+      "fullName": "Probe.Orders.Outer",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public class Outer",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 62,
+        "endLine": 68
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 0,
+        "dit": 1,
+        "instability": 0,
+        "loc": 7,
+        "members": 0
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Outer.Inner",
+      "kind": "class",
+      "name": "Inner",
+      "fullName": "Probe.Orders.Outer.Inner",
+      "parent": "T:Probe.Orders.Outer",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public class Inner",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 64,
+        "endLine": 67
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 1,
+        "dit": 1,
+        "instability": 0,
+        "loc": 4,
+        "maxComplexity": 1,
+        "members": 1,
+        "methods": 1
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Point",
+      "kind": "record",
+      "name": "Point",
+      "fullName": "Probe.Orders.Point",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public record Point : IEquatable<Point>",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 93,
+        "endLine": 96
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 1,
+        "dit": 1,
+        "instability": 0,
+        "loc": 4,
+        "maxComplexity": 1,
+        "members": 3,
+        "methods": 1,
+        "properties": 2
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Repository`1",
+      "kind": "class",
+      "name": "Repository<T>",
+      "fullName": "Probe.Orders.Repository<T>",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public class Repository<T>",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 57,
+        "endLine": 60
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 1,
+        "dit": 1,
+        "instability": 0,
+        "loc": 4,
+        "maxComplexity": 1,
+        "members": 1,
+        "methods": 1,
+        "typeParameters": 1
+      }
+    },
+    {
+      "id": "T:Probe.Orders.Settings",
+      "kind": "class",
+      "name": "Settings",
+      "fullName": "Probe.Orders.Settings",
+      "parent": "namespace:Probe/Probe.Orders",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static class Settings",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 82,
+        "endLine": 86
+      },
+      "metrics": {
+        "ca": 1,
+        "ce": 0,
+        "complexity": 1,
+        "dit": 1,
+        "fields": 1,
+        "instability": 0,
+        "loc": 5,
+        "maxComplexity": 1,
+        "members": 2,
+        "methods": 1
+      }
+    },
+    {
+      "id": "T:Program",
+      "kind": "class",
+      "name": "Program",
+      "fullName": "Program",
+      "parent": "namespace:Probe/(global)",
+      "project": "project:Probe",
+      "accessibility": "internal",
+      "signature": "internal class Program",
+      "location": {
+        "file": "Program.cs",
+        "line": 5,
+        "endLine": 41
+      },
+      "tags": [
+        "entrypoint"
+      ],
+      "metrics": {
+        "ca": 0,
+        "ce": 10,
+        "complexity": 3,
+        "dit": 1,
+        "instability": 1,
+        "loc": 37,
+        "maxComplexity": 3,
+        "members": 1,
+        "methods": 1
+      }
+    },
+    {
+      "id": "F:Probe.Orders.Settings.Value",
+      "kind": "field",
+      "name": "Value",
+      "fullName": "Probe.Orders.Settings.Value",
+      "parent": "T:Probe.Orders.Settings",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static",
+        "readonly"
+      ],
+      "signature": "public static readonly string Value",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 84,
+        "endLine": 84
+      },
+      "metrics": {
+        "fanOut": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.AsyncLambda",
+      "kind": "method",
+      "name": "AsyncLambda",
+      "fullName": "Probe.Orders.Extra.AsyncLambda",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static",
+        "async"
+      ],
+      "signature": "public static Task AsyncLambda()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 9,
+        "endLine": 13
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 5
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.First",
+      "kind": "method",
+      "name": "First",
+      "fullName": "Probe.Orders.Extra.First",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "private",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "private static void First()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 17,
+        "endLine": 17
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.Multiline",
+      "kind": "method",
+      "name": "Multiline",
+      "fullName": "Probe.Orders.Extra.Multiline",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static void Multiline()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 7,
+        "endLine": 7
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.Second",
+      "kind": "method",
+      "name": "Second",
+      "fullName": "Probe.Orders.Extra.Second",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "private",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "private static void Second()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 19,
+        "endLine": 23
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 5
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.Wait",
+      "kind": "method",
+      "name": "Wait",
+      "fullName": "Probe.Orders.Extra.Wait",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static void Wait()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 5,
+        "endLine": 5
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "fanOut": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Extra.WaitAll",
+      "kind": "method",
+      "name": "WaitAll",
+      "fullName": "Probe.Orders.Extra.WaitAll",
+      "parent": "T:Probe.Orders.Extra",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static void WaitAll()",
+      "location": {
+        "file": "Extra.cs",
+        "line": 15,
+        "endLine": 15
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "fanOut": 2,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.IValidator.Validate",
+      "kind": "method",
+      "name": "Validate",
+      "fullName": "Probe.Orders.IValidator.Validate",
+      "parent": "T:Probe.Orders.IValidator",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "void Validate()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 3,
+        "endLine": 3
+      },
+      "metrics": {
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Money.op_Addition(Probe.Orders.Money,Probe.Orders.Money)",
+      "kind": "method",
+      "name": "operator +",
+      "fullName": "Probe.Orders.Money.operator +",
+      "parent": "T:Probe.Orders.Money",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "public static Money operator +(Money a, Money b)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 90,
+        "endLine": 90
+      },
+      "metrics": {
+        "complexity": 2,
+        "fanIn": 1,
+        "loc": 1,
+        "parameters": 2
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Order.#ctor(System.Int32)",
+      "kind": "constructor",
+      "name": "Order",
+      "fullName": "Probe.Orders.Order.Order",
+      "parent": "T:Probe.Orders.Order",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public Order(int quantity)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 72,
+        "endLine": 76
+      },
+      "metrics": {
+        "complexity": 2,
+        "fanIn": 1,
+        "loc": 5,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Add(System.Int32)",
+      "kind": "method",
+      "name": "Add",
+      "fullName": "Probe.Orders.OrderService.Add",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void Add(int a)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 53,
+        "endLine": 53
+      },
+      "metrics": {
+        "complexity": 1,
+        "loc": 1,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Add(System.Int32,System.String)",
+      "kind": "method",
+      "name": "Add",
+      "fullName": "Probe.Orders.OrderService.Add",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void Add(int a, string b)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 54,
+        "endLine": 54
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1,
+        "parameters": 2
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Both",
+      "kind": "method",
+      "name": "Both",
+      "fullName": "Probe.Orders.OrderService.Both",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "async"
+      ],
+      "signature": "public Task Both()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 48,
+        "endLine": 51
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 2,
+        "loc": 4
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Capture(System.Int32)",
+      "kind": "method",
+      "name": "Capture",
+      "fullName": "Probe.Orders.OrderService.Capture",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void Capture(int n)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 27,
+        "endLine": 32
+      },
+      "metrics": {
+        "complexity": 2,
+        "fanIn": 1,
+        "loc": 6,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Lines",
+      "kind": "method",
+      "name": "Lines",
+      "fullName": "Probe.Orders.OrderService.Lines",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public IEnumerable<int> Lines()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 19,
+        "endLine": 23
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 5
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.PlaceAsync(System.Int32)",
+      "kind": "method",
+      "name": "PlaceAsync",
+      "fullName": "Probe.Orders.OrderService.PlaceAsync",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "async"
+      ],
+      "signature": "public Task PlaceAsync(int id)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 7,
+        "endLine": 11
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "fanOut": 1,
+        "loc": 5,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate",
+      "kind": "method",
+      "name": "IValidator.Validate",
+      "fullName": "Probe.Orders.OrderService.IValidator.Validate",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "private",
+      "signature": "private void IValidator.Validate()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 40,
+        "endLine": 40
+      },
+      "metrics": {
+        "complexity": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.SaveAsync(System.Int32)",
+      "kind": "method",
+      "name": "SaveAsync",
+      "fullName": "Probe.Orders.OrderService.SaveAsync",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "private",
+      "modifiers": [
+        "async"
+      ],
+      "signature": "private Task SaveAsync(int id)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 13,
+        "endLine": 17
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 5,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Totals",
+      "kind": "method",
+      "name": "Totals",
+      "fullName": "Probe.Orders.OrderService.Totals",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public List<int> Totals()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 25,
+        "endLine": 25
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 2,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.WithLocal",
+      "kind": "method",
+      "name": "WithLocal",
+      "fullName": "Probe.Orders.OrderService.WithLocal",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void WithLocal()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 34,
+        "endLine": 38
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 5
+      }
+    },
+    {
+      "id": "M:Probe.Orders.OrderService.Wrap",
+      "kind": "method",
+      "name": "Wrap",
+      "fullName": "Probe.Orders.OrderService.Wrap",
+      "parent": "T:Probe.Orders.OrderService",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void Wrap()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 42,
+        "endLine": 46
+      },
+      "metrics": {
+        "complexity": 2,
+        "fanIn": 1,
+        "fanOut": 1,
+        "loc": 5
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Outer.Inner.Fail",
+      "kind": "method",
+      "name": "Fail",
+      "fullName": "Probe.Orders.Outer.Inner.Fail",
+      "parent": "T:Probe.Orders.Outer.Inner",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public void Fail()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 66,
+        "endLine": 66
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Point.Distance",
+      "kind": "method",
+      "name": "Distance",
+      "fullName": "Probe.Orders.Point.Distance",
+      "parent": "T:Probe.Orders.Point",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public double Distance()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 95,
+        "endLine": 95
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Repository`1.Get``1(``0)",
+      "kind": "method",
+      "name": "Get<TKey>",
+      "fullName": "Probe.Orders.Repository<T>.Get<TKey>",
+      "parent": "T:Probe.Orders.Repository`1",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "signature": "public T Get<TKey>(TKey key)",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 59,
+        "endLine": 59
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1,
+        "parameters": 1
+      }
+    },
+    {
+      "id": "M:Probe.Orders.Settings.Load",
+      "kind": "method",
+      "name": "Load",
+      "fullName": "Probe.Orders.Settings.Load",
+      "parent": "T:Probe.Orders.Settings",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "private",
+      "modifiers": [
+        "static"
+      ],
+      "signature": "private static string Load()",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 85,
+        "endLine": 85
+      },
+      "metrics": {
+        "complexity": 1,
+        "fanIn": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "M:Program.{Main}$(System.String[])",
+      "kind": "method",
+      "name": "Main (top-level statements)",
+      "fullName": "Program.Main",
+      "parent": "T:Program",
+      "project": "project:Probe",
+      "accessibility": "private",
+      "modifiers": [
+        "static",
+        "async"
+      ],
+      "signature": "static async Task Main(string[] args)",
+      "location": {
+        "file": "Program.cs",
+        "line": 7,
+        "endLine": 40
+      },
+      "tags": [
+        "entrypoint"
+      ],
+      "metrics": {
+        "complexity": 3,
+        "fanOut": 18,
+        "loc": 34
+      }
+    },
+    {
+      "id": "P:Probe.Orders.Money.Amount",
+      "kind": "property",
+      "name": "Amount",
+      "fullName": "Probe.Orders.Money.Amount",
+      "parent": "T:Probe.Orders.Money",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "init"
+      ],
+      "signature": "public decimal Amount { get; init; }",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 88,
+        "endLine": 88
+      },
+      "tags": [
+        "positional"
+      ],
+      "metrics": {
+        "loc": 1
+      }
+    },
+    {
+      "id": "P:Probe.Orders.Order.Quantity",
+      "kind": "property",
+      "name": "Quantity",
+      "fullName": "Probe.Orders.Order.Quantity",
+      "parent": "T:Probe.Orders.Order",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "public int Quantity { get; }",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 78,
+        "endLine": 78
+      },
+      "metrics": {
+        "loc": 1
+      }
+    },
+    {
+      "id": "P:Probe.Orders.Order.Total",
+      "kind": "property",
+      "name": "Total",
+      "fullName": "Probe.Orders.Order.Total",
+      "parent": "T:Probe.Orders.Order",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "readonly"
+      ],
+      "signature": "public decimal Total { get; }",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 79,
+        "endLine": 79
+      },
+      "metrics": {
+        "complexity": 1,
+        "loc": 1
+      }
+    },
+    {
+      "id": "P:Probe.Orders.Point.X",
+      "kind": "property",
+      "name": "X",
+      "fullName": "Probe.Orders.Point.X",
+      "parent": "T:Probe.Orders.Point",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "init"
+      ],
+      "signature": "public int X { get; init; }",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 93,
+        "endLine": 93
+      },
+      "tags": [
+        "positional"
+      ],
+      "metrics": {
+        "loc": 1
+      }
+    },
+    {
+      "id": "P:Probe.Orders.Point.Y",
+      "kind": "property",
+      "name": "Y",
+      "fullName": "Probe.Orders.Point.Y",
+      "parent": "T:Probe.Orders.Point",
+      "project": "project:Probe",
+      "namespace": "Probe.Orders",
+      "accessibility": "public",
+      "modifiers": [
+        "init"
+      ],
+      "signature": "public int Y { get; init; }",
+      "location": {
+        "file": "Orders/OrderService.cs",
+        "line": 93,
+        "endLine": 93
+      },
+      "tags": [
+        "positional"
+      ],
+      "metrics": {
+        "loc": 1
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "F:Probe.Orders.Settings.Value",
+      "target": "M:Probe.Orders.Settings.Load",
+      "kind": "calls",
+      "weight": 1,
+      "line": 84
+    },
+    {
+      "source": "M:Probe.Orders.Extra.Wait",
+      "target": "M:Probe.Orders.OrderService.Both",
+      "kind": "calls",
+      "weight": 1,
+      "line": 5
+    },
+    {
+      "source": "M:Probe.Orders.Extra.Wait",
+      "target": "T:Probe.Orders.OrderService",
+      "kind": "instantiates",
+      "weight": 1,
+      "line": 5
+    },
+    {
+      "source": "M:Probe.Orders.Extra.WaitAll",
+      "target": "M:Probe.Orders.Extra.First",
+      "kind": "calls",
+      "weight": 1,
+      "line": 15
+    },
+    {
+      "source": "M:Probe.Orders.Extra.WaitAll",
+      "target": "M:Probe.Orders.Extra.Second",
+      "kind": "calls",
+      "weight": 1,
+      "line": 15
+    },
+    {
+      "source": "M:Probe.Orders.Money.op_Addition(Probe.Orders.Money,Probe.Orders.Money)",
+      "target": "P:Probe.Orders.Money.Amount",
+      "kind": "accesses",
+      "weight": 4
+    },
+    {
+      "source": "M:Probe.Orders.Order.#ctor(System.Int32)",
+      "target": "P:Probe.Orders.Order.Quantity",
+      "kind": "accesses",
+      "weight": 1
+    },
+    {
+      "source": "M:Probe.Orders.OrderService.PlaceAsync(System.Int32)",
+      "target": "M:Probe.Orders.OrderService.SaveAsync(System.Int32)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 10
+    },
+    {
+      "source": "M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate",
+      "target": "M:Probe.Orders.IValidator.Validate",
+      "kind": "implements",
+      "weight": 1
+    },
+    {
+      "source": "M:Probe.Orders.OrderService.Wrap",
+      "target": "M:Probe.Orders.OrderService.Totals",
+      "kind": "calls",
+      "weight": 1,
+      "line": 44
+    },
+    {
+      "source": "M:Probe.Orders.Point.Distance",
+      "target": "P:Probe.Orders.Point.X",
+      "kind": "accesses",
+      "weight": 1
+    },
+    {
+      "source": "M:Probe.Orders.Point.Distance",
+      "target": "P:Probe.Orders.Point.Y",
+      "kind": "accesses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "F:Probe.Orders.Settings.Value",
+      "kind": "accesses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "P:Probe.Orders.Order.Total",
+      "kind": "accesses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Extra.AsyncLambda",
+      "kind": "calls",
+      "weight": 1,
+      "line": 28
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Extra.Multiline",
+      "kind": "calls",
+      "weight": 1,
+      "line": 27
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Extra.Wait",
+      "kind": "calls",
+      "weight": 1,
+      "line": 26
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Extra.WaitAll",
+      "kind": "calls",
+      "weight": 1,
+      "line": 30
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.IValidator.Validate",
+      "kind": "calls",
+      "weight": 1,
+      "line": 20
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Money.op_Addition(Probe.Orders.Money,Probe.Orders.Money)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 19
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Order.#ctor(System.Int32)",
+      "kind": "calls",
+      "weight": 2,
+      "line": 16
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Add(System.Int32,System.String)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 29
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Both",
+      "kind": "calls",
+      "weight": 1,
+      "line": 23
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Capture(System.Int32)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 12
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Lines",
+      "kind": "calls",
+      "weight": 1,
+      "line": 10
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.PlaceAsync(System.Int32)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 9
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Totals",
+      "kind": "calls",
+      "weight": 1,
+      "line": 11
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.WithLocal",
+      "kind": "calls",
+      "weight": 1,
+      "line": 13
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.OrderService.Wrap",
+      "kind": "calls",
+      "weight": 1,
+      "line": 22
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Outer.Inner.Fail",
+      "kind": "calls",
+      "weight": 1,
+      "line": 15
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Point.Distance",
+      "kind": "calls",
+      "weight": 1,
+      "line": 21
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "M:Probe.Orders.Repository`1.Get``1(``0)",
+      "kind": "calls",
+      "weight": 1,
+      "line": 14
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Money",
+      "kind": "instantiates",
+      "weight": 2,
+      "line": 19
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Order",
+      "kind": "instantiates",
+      "weight": 2,
+      "line": 16
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.OrderService",
+      "kind": "instantiates",
+      "weight": 9,
+      "line": 9
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Outer.Inner",
+      "kind": "instantiates",
+      "weight": 1,
+      "line": 15
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Point",
+      "kind": "instantiates",
+      "weight": 1,
+      "line": 21
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Repository`1",
+      "kind": "instantiates",
+      "weight": 1,
+      "line": 14
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Extra",
+      "kind": "uses",
+      "weight": 4
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.IValidator",
+      "kind": "uses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Order",
+      "kind": "uses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Outer",
+      "kind": "uses",
+      "weight": 1
+    },
+    {
+      "source": "M:Program.{Main}$(System.String[])",
+      "target": "T:Probe.Orders.Settings",
+      "kind": "uses",
+      "weight": 1
+    },
+    {
+      "source": "T:Probe.Orders.OrderService",
+      "target": "T:Probe.Orders.IValidator",
+      "kind": "implements",
+      "weight": 1
+    }
+  ],
+  "analysis": {
+    "cycles": [],
+    "hotspots": [],
+    "mostComplex": [
+      {
+        "id": "T:Probe.Orders.OrderService",
+        "score": 13
+      },
+      {
+        "id": "T:Probe.Orders.Extra",
+        "score": 6
+      },
+      {
+        "id": "T:Probe.Orders.Order",
+        "score": 3
+      },
+      {
+        "id": "T:Program",
+        "score": 3
+      },
+      {
+        "id": "T:Probe.Orders.Money",
+        "score": 2
+      },
+      {
+        "id": "T:Probe.Orders.Outer.Inner",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Point",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Repository`1",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Settings",
+        "score": 1
+      }
+    ],
+    "mostDepended": [
+      {
+        "id": "T:Probe.Orders.IValidator",
+        "score": 2
+      },
+      {
+        "id": "T:Probe.Orders.OrderService",
+        "score": 2
+      },
+      {
+        "id": "T:Probe.Orders.Extra",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Money",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Order",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Outer",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Outer.Inner",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Point",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Repository`1",
+        "score": 1
+      },
+      {
+        "id": "T:Probe.Orders.Settings",
+        "score": 1
+      }
+    ],
+    "unusedCandidates": [],
+    "layers": [
+      {
+        "level": "namespace",
+        "layers": [
+          [
+            "namespace:Probe/Probe.Orders"
+          ],
+          [
+            "namespace:Probe/(global)"
+          ]
+        ],
+        "upward": []
+      }
+    ],
+    "changeCoupling": [],
+    "warnings": []
+  }
+}

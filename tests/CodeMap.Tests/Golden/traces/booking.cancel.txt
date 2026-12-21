@@ -1,0 +1,10 @@
+System.ArgumentNullException: Cancel needs a value. (Parameter 'Cancel')
+   at Booking.Domain.Common.Guard.NotNull[T](T value, String what) in D:\a\booking\booking\server\src\Booking.Domain\Common\Guard.cs:line 7
+   at Booking.Domain.Reservations.ReservationRules.RequireForCancel(Reservation reservation) in D:\a\booking\booking\server\src\Booking.Domain\Reservations\ReservationRules.cs:line 13
+   at Booking.Infrastructure.Services.ReservationService.Cancel(ReservationId id) in D:\a\booking\booking\server\src\Booking.Infrastructure\Services\ReservationService.cs:line 31
+   at Booking.Api.Controllers.ReservationsController.Cancel(Guid id) in D:\a\booking\booking\server\src\Booking.Api\Controllers\ReservationsController.cs:line 29
+   at lambda_method33(Closure, Object, Object[])
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.SyncActionResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeActionMethodAsync()
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeNextActionFilterAsync()

@@ -1,0 +1,30 @@
+===== de-framework
+System.ApplicationException: Totals failed ---> System.DivideByZeroException: Es wurde versucht, durch 0 (null) zu teilen.
+   bei Probe.Orders.OrderService.<>c.<Totals>b__3_0(Int32 x) in C:\src\TraceProbe\Orders\OrderService.cs:Zeile 25
+   bei System.Linq.Enumerable.WhereSelectArrayIterator`2.MoveNext()
+   bei System.Collections.Generic.List`1..ctor(IEnumerable`1 collection)
+   bei Probe.Orders.OrderService.Totals() in C:\src\TraceProbe\Orders\OrderService.cs:Zeile 25
+   bei Probe.Orders.OrderService.Wrap() in C:\src\TraceProbe\Orders\OrderService.cs:Zeile 44
+   --- Ende der internen Ausnahmestapelüberwachung ---
+   bei Probe.Orders.OrderService.Wrap() in C:\src\TraceProbe\Orders\OrderService.cs:Zeile 45
+   bei Program.<Main>$(String[] args) in C:\src\TraceProbe\Program.cs:Zeile 36
+===== fr-framework-async
+System.InvalidOperationException: Order 3 could not be saved
+   à Probe.Orders.OrderService.<SaveAsync>d__2.MoveNext() dans C:\src\TraceProbe\Orders\OrderService.cs:ligne 16
+--- Fin de la trace de la pile à partir de l'emplacement précédent au niveau duquel l'exception a été levée ---
+   à System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)
+   à System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   à Probe.Orders.OrderService.<PlaceAsync>d__0.MoveNext() dans C:\src\TraceProbe\Orders\OrderService.cs:ligne 10
+===== ja-iterator
+System.InvalidOperationException: no more lines
+   場所 Probe.Orders.OrderService.<Lines>d__3.MoveNext() 場所 C:\src\TraceProbe\Orders\OrderService.cs:行 22
+   場所 System.Linq.Enumerable.ToList[TSource](IEnumerable`1 source)
+   場所 Program.<>c.<<Main>$>b__0_1() 場所 C:\src\TraceProbe\Program.cs:行 10
+===== mono
+System.NotImplementedException: explicit
+  at Probe.Orders.OrderService.Probe.Orders.IValidator.Validate () [0x00001] in /builds/probe/Orders/OrderService.cs:40
+  at Program+<>c.<<Main>$>b__0_11 () [0x00000] in <filename unknown>:0
+  at Program.<Main>$ (System.String[] args) [0x0002c] in /builds/probe/Program.cs:36
+===== frames-only
+   at Probe.Orders.Repository`1.Get[TKey](TKey key) in /src/Orders/OrderService.cs:line 59
+   at Probe.Orders.OrderService.Add(Int32 a) in /src/Orders/OrderService.cs:line 53

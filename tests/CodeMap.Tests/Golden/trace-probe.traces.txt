@@ -1,0 +1,493 @@
+## trace-probe.dotnet8.txt async
+exception 0 System.InvalidOperationException parent - depth 0: Order 3 could not be saved
+  #0 code M:Probe.Orders.OrderService.SaveAsync(System.Int32) | - | Probe.Orders | 16
+  #1 code M:Probe.Orders.OrderService.PlaceAsync(System.Int32) | - | Probe.Orders | 10
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 3, types 2, depth 2
+throws: M:Probe.Orders.OrderService.SaveAsync(System.Int32)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: PlaceAsync()
+    activate P1
+    P1->>P1: SaveAsync() (throws InvalidOperationException)
+    deactivate P1
+
+## trace-probe.dotnet8.txt iterator
+exception 0 System.InvalidOperationException parent - depth 0: no more lines
+  #0 code M:Probe.Orders.OrderService.Lines | async or iterator in Lines | Probe.Orders | 22
+  #1 outside - | - | System.Collections | -
+  #2 outside - | - | System.Linq | -
+  #3 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 10
+  #4 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 5, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Lines
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Lines() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt lambda
+exception 0 System.DivideByZeroException parent - depth 0: Attempted to divide by zero.
+  #0 code M:Probe.Orders.OrderService.Totals | lambda in Totals | Probe.Orders | 25
+  #1 outside - | - | System.Linq | -
+  #2 outside - | - | System.Linq | -
+  #3 outside - | - | System.Linq | -
+  #4 code M:Probe.Orders.OrderService.Totals | - | Probe.Orders | 25
+  #5 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 11
+  #6 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 7, in code 4, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Totals
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Totals() (throws DivideByZeroException)
+
+## trace-probe.dotnet8.txt closure
+exception 0 System.ArgumentOutOfRangeException parent - depth 0: captured (Parameter 'n')
+  #0 code M:Probe.Orders.OrderService.Capture(System.Int32) | lambda in Capture | Probe.Orders | 30
+  #1 code M:Probe.Orders.OrderService.Capture(System.Int32) | - | Probe.Orders | 31
+  #2 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 12
+  #3 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 4, in code 4, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Capture(System.Int32)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Capture() (throws ArgumentOutOfRangeException)
+
+## trace-probe.dotnet8.txt local
+exception 0 System.ArgumentException parent - depth 0: bad 3
+  #0 code M:Probe.Orders.OrderService.WithLocal | local function Check in WithLocal | Probe.Orders | 37
+  #1 code M:Probe.Orders.OrderService.WithLocal | - | Probe.Orders | 36
+  #2 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 13
+  #3 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 4, in code 4, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.WithLocal
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: WithLocal() (throws ArgumentException)
+
+## trace-probe.dotnet8.txt generic
+exception 0 System.Collections.Generic.KeyNotFoundException parent - depth 0: Order 7
+  #0 code M:Probe.Orders.Repository`1.Get``1(``0) | - | Probe.Orders | 59
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 14
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Repository`1.Get``1(``0)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Repository#60;T#62;
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Get#60;TKey#62;() (throws KeyNotFoundException)
+
+## trace-probe.dotnet8.txt nested
+exception 0 System.InvalidOperationException parent - depth 0: nested
+  #0 code M:Probe.Orders.Outer.Inner.Fail | - | Probe.Orders | 66
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 15
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Outer.Inner.Fail
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Inner
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Fail() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt ctor
+exception 0 System.ArgumentOutOfRangeException parent - depth 0: Specified argument was out of the range of valid values. (Parameter 'quantity')
+  #0 code M:Probe.Orders.Order.#ctor(System.Int32) | - | Probe.Orders | 74
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 16
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Order.#ctor(System.Int32)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Order
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Order() (throws ArgumentOutOfRangeException)
+
+## trace-probe.dotnet8.txt cctor
+exception 0 System.TypeInitializationException parent - depth 0: The type initializer for 'Probe.Orders.Settings' threw an exception.
+  #0 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 17
+  #1 code M:Program.{Main}$(System.String[]) | - | Program | 36
+exception 1 System.IO.FileNotFoundException parent 0 depth 1: settings.json
+  #0 code M:Probe.Orders.Settings.Load | - | Probe.Orders | 85
+  #1 code F:Probe.Orders.Settings.Value | static constructor | Probe.Orders | 84
+frames 4, in code 4, methods 3, types 2, depth 2
+throws: M:Probe.Orders.Settings.Load
+wraps: M:Program.{Main}$(System.String[])
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Settings
+    Note over P0: Main (top-level statements)() (throws TypeInitializationException)
+    P0->>P1: Value()
+    activate P1
+    P1->>P1: Load() (throws FileNotFoundException)
+    deactivate P1
+
+## trace-probe.dotnet8.txt property
+exception 0 System.InvalidOperationException parent - depth 0: no price
+  #0 code P:Probe.Orders.Order.Total | - | Probe.Orders | 79
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 18
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: P:Probe.Orders.Order.Total
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Order
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Total() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt operator
+exception 0 System.OverflowException parent - depth 0: negative
+  #0 code M:Probe.Orders.Money.op_Addition(Probe.Orders.Money,Probe.Orders.Money) | - | Probe.Orders | 90
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 19
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Money.op_Addition(Probe.Orders.Money,Probe.Orders.Money)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Money
+    Note over P0: Main (top-level statements)()
+    P0->>P1: operator +() (throws OverflowException)
+
+## trace-probe.dotnet8.txt explicit
+exception 0 System.NotImplementedException parent - depth 0: explicit
+  #0 code M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate | - | Probe.Orders | 40
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 20
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: IValidator.Validate() (throws NotImplementedException)
+
+## trace-probe.dotnet8.txt record
+exception 0 System.ArithmeticException parent - depth 0: 1,2
+  #0 code M:Probe.Orders.Point.Distance | - | Probe.Orders | 95
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 21
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Point.Distance
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Point
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Distance() (throws ArithmeticException)
+
+## trace-probe.dotnet8.txt inner
+exception 0 System.ApplicationException parent - depth 0: Totals failed
+  #0 code M:Probe.Orders.OrderService.Wrap | - | Probe.Orders | 45
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 22
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+exception 1 System.DivideByZeroException parent 0 depth 1: Attempted to divide by zero.
+  #0 code M:Probe.Orders.OrderService.Totals | lambda in Totals | Probe.Orders | 25
+  #1 outside - | - | System.Linq | -
+  #2 outside - | - | System.Linq | -
+  #3 outside - | - | System.Linq | -
+  #4 code M:Probe.Orders.OrderService.Totals | - | Probe.Orders | 25
+  #5 code M:Probe.Orders.OrderService.Wrap | - | Probe.Orders | 44
+frames 9, in code 6, methods 3, types 2, depth 2
+throws: M:Probe.Orders.OrderService.Totals
+wraps: M:Probe.Orders.OrderService.Wrap
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Wrap() (throws ApplicationException)
+    activate P1
+    P1->>P1: Totals() (throws DivideByZeroException)
+    deactivate P1
+
+## trace-probe.dotnet8.txt aggregate
+exception 0 System.TimeoutException parent - depth 0: second
+  #0 code M:Probe.Orders.OrderService.Both | lambda in Both | Probe.Orders | 50
+  #1 outside - | - | System.Threading | -
+  #2 outside - | - | System.Threading | -
+  #3 outside - | - | System.Threading | - | after-boundary
+  #4 outside - | - | System.Threading | -
+  #5 code M:Probe.Orders.OrderService.Both | - | Probe.Orders | 50 | after-boundary
+  #6 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 7, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Both
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Both() (throws TimeoutException)
+
+## trace-probe.dotnet8.txt toplevel
+exception 0 System.NotSupportedException parent - depth 0: top-level local function
+  #0 code M:Program.{Main}$(System.String[]) | local function Local in top-level statements | Program | 40
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 24
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 1, types 1, depth 0
+throws: M:Program.{Main}$(System.String[])
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    Note over P0: Main (top-level statements)() (throws NotSupportedException)
+
+## trace-probe.dotnet8.txt toplevel-lambda
+exception 0 System.InvalidOperationException parent - depth 0: from a top-level lambda
+  #0 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 25
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 25
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 1, types 1, depth 0
+throws: M:Program.{Main}$(System.String[])
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    Note over P0: Main (top-level statements)() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt wait
+exception 0 System.AggregateException parent - depth 0: One or more errors occurred. (first)
+  #0 outside - | - | System.Threading | -
+  #1 outside - | - | System.Threading | -
+  #2 code M:Probe.Orders.Extra.Wait | - | Probe.Orders | 5
+  #3 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 26
+  #4 code M:Program.{Main}$(System.String[]) | - | Program | 36
+exception 1 System.InvalidOperationException parent 0 depth 1: first
+  #0 code M:Probe.Orders.OrderService.Both | lambda in Both | Probe.Orders | 50
+  #1 outside - | - | System.Threading | -
+  #2 outside - | - | System.Threading | -
+  #3 outside - | - | System.Threading | - | after-boundary
+  #4 outside - | - | System.Threading | -
+  #5 code M:Probe.Orders.OrderService.Both | - | Probe.Orders | 50 | after-boundary
+frames 11, in code 5, methods 3, types 3, depth 2
+throws: M:Probe.Orders.OrderService.Both
+wraps: M:Probe.Orders.Extra.Wait
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Extra
+    participant P2 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Wait() (throws AggregateException)
+    activate P1
+    P1->>P2: Both() (throws InvalidOperationException)
+    deactivate P1
+
+## trace-probe.dotnet8.txt multiline
+exception 0 System.InvalidOperationException parent - depth 0: line one / line two / line three
+  #0 code M:Probe.Orders.Extra.Multiline | - | Probe.Orders | 7
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 27
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Extra.Multiline
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Extra
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Multiline() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt async-lambda
+exception 0 System.InvalidOperationException parent - depth 0: async lambda
+  #0 code M:Probe.Orders.Extra.AsyncLambda | async lambda in AsyncLambda | Probe.Orders | 11
+  #1 code M:Probe.Orders.Extra.AsyncLambda | - | Probe.Orders | 12 | after-boundary
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Extra.AsyncLambda
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Extra
+    Note over P0: Main (top-level statements)()
+    P0->>P1: AsyncLambda() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt overload
+exception 0 System.InvalidOperationException parent - depth 0: two
+  #0 code M:Probe.Orders.OrderService.Add(System.Int32,System.String) | - | Probe.Orders | 54
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 29
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Add(System.Int32,System.String)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Add() (throws InvalidOperationException)
+
+## trace-probe.dotnet8.txt wait-all
+exception 0 System.AggregateException parent - depth 0: One or more errors occurred. (first) (second)
+  #0 outside - | - | System.Threading | -
+  #1 outside - | - | System.Threading | -
+  #2 code M:Probe.Orders.Extra.WaitAll | - | Probe.Orders | 15
+  #3 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 30
+  #4 code M:Program.{Main}$(System.String[]) | - | Program | 36
+exception 1 System.InvalidOperationException parent 0 depth 1: first
+  #0 code M:Probe.Orders.Extra.First | - | Probe.Orders | 17
+  #1 outside - | - | System.Threading | -
+  #2 outside - | - | System.Threading | - | after-boundary
+  #3 outside - | - | System.Threading | -
+exception 2 System.TimeoutException parent 0 depth 1: second
+  #0 code M:Probe.Orders.Extra.Second | - | Probe.Orders | 22
+  #1 outside - | - | System.Threading | -
+  #2 outside - | - | System.Threading | - | after-boundary
+  #3 outside - | - | System.Threading | -
+frames 13, in code 5, methods 4, types 2, depth 2
+throws: M:Probe.Orders.Extra.First, M:Probe.Orders.Extra.Second
+wraps: M:Probe.Orders.Extra.WaitAll
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as Extra
+    Note over P0: Main (top-level statements)()
+    P0->>P1: WaitAll() (throws AggregateException)
+    activate P1
+    P1->>P1: First() (throws InvalidOperationException)
+    P1->>P1: Second() (throws TimeoutException)
+    deactivate P1
+
+## trace-probe.localized.txt de-framework
+exception 0 System.ApplicationException parent - depth 0: Totals failed
+  #0 code M:Probe.Orders.OrderService.Wrap | - | Probe.Orders | 45
+  #1 code M:Program.{Main}$(System.String[]) | - | Program | 36
+exception 1 System.DivideByZeroException parent 0 depth 1: Es wurde versucht, durch 0 (null) zu teilen.
+  #0 code M:Probe.Orders.OrderService.Totals | lambda in Totals | Probe.Orders | 25
+  #1 outside - | - | System.Linq | -
+  #2 outside - | - | System.Collections | -
+  #3 code M:Probe.Orders.OrderService.Totals | - | Probe.Orders | 25
+  #4 code M:Probe.Orders.OrderService.Wrap | - | Probe.Orders | 44
+frames 7, in code 5, methods 3, types 2, depth 2
+throws: M:Probe.Orders.OrderService.Totals
+wraps: M:Probe.Orders.OrderService.Wrap
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Wrap() (throws ApplicationException)
+    activate P1
+    P1->>P1: Totals() (throws DivideByZeroException)
+    deactivate P1
+
+## trace-probe.localized.txt fr-framework-async
+exception 0 System.InvalidOperationException parent - depth 0: Order 3 could not be saved
+  #0 code M:Probe.Orders.OrderService.SaveAsync(System.Int32) | async or iterator in SaveAsync | Probe.Orders | 16
+  #1 outside - | - | System.Runtime | - | after-boundary
+  #2 outside - | - | System.Runtime | -
+  #3 code M:Probe.Orders.OrderService.PlaceAsync(System.Int32) | async or iterator in PlaceAsync | Probe.Orders | 10
+frames 4, in code 2, methods 2, types 1, depth 1
+throws: M:Probe.Orders.OrderService.SaveAsync(System.Int32)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as OrderService
+    Note over P0: PlaceAsync()
+    P0->>P0: SaveAsync() (throws InvalidOperationException)
+
+## trace-probe.localized.txt ja-iterator
+exception 0 System.InvalidOperationException parent - depth 0: no more lines
+  #0 code M:Probe.Orders.OrderService.Lines | async or iterator in Lines | Probe.Orders | 22
+  #1 outside - | - | System.Linq | -
+  #2 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | 10
+frames 3, in code 2, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Lines
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: Lines() (throws InvalidOperationException)
+
+## trace-probe.localized.txt mono
+exception 0 System.NotImplementedException parent - depth 0: explicit
+  #0 code M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate | - | Probe.Orders | 40
+  #1 code M:Program.{Main}$(System.String[]) | lambda in top-level statements | Program | -
+  #2 code M:Program.{Main}$(System.String[]) | - | Program | 36
+frames 3, in code 3, methods 2, types 2, depth 1
+throws: M:Probe.Orders.OrderService.Probe#Orders#IValidator#Validate
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as Program
+    participant P1 as OrderService
+    Note over P0: Main (top-level statements)()
+    P0->>P1: IValidator.Validate() (throws NotImplementedException)
+
+## trace-probe.localized.txt frames-only
+exception 0 - parent - depth 0: 
+  #0 code M:Probe.Orders.Repository`1.Get``1(``0) | - | Probe.Orders | 59
+  #1 code M:Probe.Orders.OrderService.Add(System.Int32) | - | Probe.Orders | 53
+frames 2, in code 2, methods 2, types 2, depth 1
+throws: M:Probe.Orders.Repository`1.Get``1(``0)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as OrderService
+    participant P1 as Repository#60;T#62;
+    Note over P0: Add()
+    P0->>P1: Get#60;TKey#62;() (throws exception)

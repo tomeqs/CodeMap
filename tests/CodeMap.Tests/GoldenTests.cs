@@ -14,7 +14,8 @@ namespace CodeMap.Tests;
 /// - shop-py: samples/shop-py (the shop in Python: FastAPI, Django, Flask, Celery), every case its README lists;
 /// - py-mini: the Python plugin on analyzers/python/test/fixtures/mini, with the shared analysis;
 /// - ts-mini: a TypeScript-shaped raw graph written by hand (ts-mini.fragment.json) after the shared analysis;
-///   the viewer's smoke tests load it too.
+///   the viewer's smoke tests load it too;
+/// - trace-probe: tests/TraceProbe, the app whose stack traces Golden/traces/trace-probe.*.txt hold (StackTraceTests).
 /// After an intended change, regenerate with CODEMAP_UPDATE_GOLDEN=1 dotnet test --filter GoldenTests and review
 /// the diff of Golden/*.codemap.json.
 /// </summary>
@@ -74,6 +75,14 @@ public class GoldenTests
         var registry = LanguageRegistry.WithPlugins(new[] { Path.Combine(RepoRoot(), "analyzers") });
         var graph = CodeMapAnalyzer.Analyze(PluginTests.CppFixture("mini"), registry, new AnalyzerOptions { Git = false });
         AssertGolden("cpp-mini", Normalize(graph, RepoRoot()));
+    }
+
+    [Fact]
+    public void Trace_probe_map_matches_the_golden_file()
+    {
+        var root = RepoRoot();
+        var graph = CodeMapAnalyzer.Analyze(Path.Combine(root, "tests", "TraceProbe"), new AnalyzerOptions { Git = false });
+        AssertGolden("trace-probe", Normalize(graph, root));
     }
 
     [Fact]

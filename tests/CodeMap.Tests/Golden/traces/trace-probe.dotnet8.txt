@@ -1,0 +1,166 @@
+===== async
+System.InvalidOperationException: Order 3 could not be saved
+   at Probe.Orders.OrderService.SaveAsync(Int32 id) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 16
+   at Probe.Orders.OrderService.PlaceAsync(Int32 id) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 10
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== iterator
+System.InvalidOperationException: no more lines
+   at Probe.Orders.OrderService.Lines()+MoveNext() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 22
+   at System.Collections.Generic.List`1..ctor(IEnumerable`1 collection)
+   at System.Linq.Enumerable.ToList[TSource](IEnumerable`1 source)
+   at Program.<>c.<<Main>$>b__0_1() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 10
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== lambda
+System.DivideByZeroException: Attempted to divide by zero.
+   at Probe.Orders.OrderService.<>c.<Totals>b__3_0(Int32 x) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 25
+   at System.Linq.Enumerable.SelectArrayIterator`2.Fill(ReadOnlySpan`1 source, Span`1 destination, Func`2 func)
+   at System.Linq.Enumerable.SelectArrayIterator`2.ToList()
+   at System.Linq.Enumerable.ToList[TSource](IEnumerable`1 source)
+   at Probe.Orders.OrderService.Totals() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 25
+   at Program.<>c.<<Main>$>b__0_2() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 11
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== closure
+System.ArgumentOutOfRangeException: captured (Parameter 'n')
+   at Probe.Orders.OrderService.<>c__DisplayClass4_0.<Capture>b__0() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 30
+   at Probe.Orders.OrderService.Capture(Int32 n) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 31
+   at Program.<>c.<<Main>$>b__0_3() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 12
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== local
+System.ArgumentException: bad 3
+   at Probe.Orders.OrderService.<WithLocal>g__Check|5_0(Int32 x) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 37
+   at Probe.Orders.OrderService.WithLocal() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 36
+   at Program.<>c.<<Main>$>b__0_4() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 13
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== generic
+System.Collections.Generic.KeyNotFoundException: Order 7
+   at Probe.Orders.Repository`1.Get[TKey](TKey key) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 59
+   at Program.<>c.<<Main>$>b__0_5() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 14
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== nested
+System.InvalidOperationException: nested
+   at Probe.Orders.Outer.Inner.Fail() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 66
+   at Program.<>c.<<Main>$>b__0_6() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 15
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== ctor
+System.ArgumentOutOfRangeException: Specified argument was out of the range of valid values. (Parameter 'quantity')
+   at Probe.Orders.Order..ctor(Int32 quantity) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 74
+   at Program.<>c.<<Main>$>b__0_7() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 16
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== cctor
+System.TypeInitializationException: The type initializer for 'Probe.Orders.Settings' threw an exception.
+ ---> System.IO.FileNotFoundException: settings.json
+   at Probe.Orders.Settings.Load() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 85
+   at Probe.Orders.Settings..cctor() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 84
+   --- End of inner exception stack trace ---
+   at Program.<>c.<<Main>$>b__0_8() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 17
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== property
+System.InvalidOperationException: no price
+   at Probe.Orders.Order.get_Total() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 79
+   at Program.<>c.<<Main>$>b__0_9() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 18
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== operator
+System.OverflowException: negative
+   at Probe.Orders.Money.op_Addition(Money a, Money b) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 90
+   at Program.<>c.<<Main>$>b__0_10() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 19
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== explicit
+System.NotImplementedException: explicit
+   at Probe.Orders.OrderService.Probe.Orders.IValidator.Validate() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 40
+   at Program.<>c.<<Main>$>b__0_11() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 20
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== record
+System.ArithmeticException: 1,2
+   at Probe.Orders.Point.Distance() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 95
+   at Program.<>c.<<Main>$>b__0_12() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 21
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== inner
+System.ApplicationException: Totals failed
+ ---> System.DivideByZeroException: Attempted to divide by zero.
+   at Probe.Orders.OrderService.<>c.<Totals>b__3_0(Int32 x) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 25
+   at System.Linq.Enumerable.SelectArrayIterator`2.Fill(ReadOnlySpan`1 source, Span`1 destination, Func`2 func)
+   at System.Linq.Enumerable.SelectArrayIterator`2.ToList()
+   at System.Linq.Enumerable.ToList[TSource](IEnumerable`1 source)
+   at Probe.Orders.OrderService.Totals() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 25
+   at Probe.Orders.OrderService.Wrap() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 44
+   --- End of inner exception stack trace ---
+   at Probe.Orders.OrderService.Wrap() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 45
+   at Program.<>c.<<Main>$>b__0_13() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 22
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== aggregate
+System.TimeoutException: second
+   at Probe.Orders.OrderService.<>c.<Both>b__8_1() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 50
+   at System.Threading.Tasks.Task`1.InnerInvoke()
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Probe.Orders.OrderService.Both() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 50
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== toplevel
+System.NotSupportedException: top-level local function
+   at Program.<<Main>$>g__Local|0_22() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 40
+   at Program.<>c.<<Main>$>b__0_15() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 24
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== toplevel-lambda
+System.InvalidOperationException: from a top-level lambda
+   at Program.<>c.<<Main>$>b__0_23() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 25
+   at Program.<>c.<<Main>$>b__0_16() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 25
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== wait
+System.AggregateException: One or more errors occurred. (first)
+ ---> System.InvalidOperationException: first
+   at Probe.Orders.OrderService.<>c.<Both>b__8_0() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 50
+   at System.Threading.Tasks.Task`1.InnerInvoke()
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Probe.Orders.OrderService.Both() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 50
+   --- End of inner exception stack trace ---
+   at System.Threading.Tasks.Task.Wait(Int32 millisecondsTimeout, CancellationToken cancellationToken)
+   at System.Threading.Tasks.Task.Wait()
+   at Probe.Orders.Extra.Wait() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 5
+   at Program.<>c.<<Main>$>b__0_17() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 26
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== multiline
+System.InvalidOperationException: line one
+line two
+line three
+   at Probe.Orders.Extra.Multiline() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 7
+   at Program.<>c.<<Main>$>b__0_18() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 27
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== async-lambda
+System.InvalidOperationException: async lambda
+   at Probe.Orders.Extra.<>c.<<AsyncLambda>b__2_0>d.MoveNext() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 11
+--- End of stack trace from previous location ---
+   at Probe.Orders.Extra.AsyncLambda() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 12
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== overload
+System.InvalidOperationException: two
+   at Probe.Orders.OrderService.Add(Int32 a, String b) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Orders/OrderService.cs:line 54
+   at Program.<>c.<<Main>$>b__0_20() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 29
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+===== wait-all
+System.AggregateException: One or more errors occurred. (first) (second)
+ ---> System.InvalidOperationException: first
+   at Probe.Orders.Extra.First() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 17
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+   --- End of inner exception stack trace ---
+   at System.Threading.Tasks.Task.WaitAllCore(Task[] tasks, Int32 millisecondsTimeout, CancellationToken cancellationToken)
+   at System.Threading.Tasks.Task.WaitAll(Task[] tasks)
+   at Probe.Orders.Extra.WaitAll() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 15
+   at Program.<>c.<<Main>$>b__0_21() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 30
+   at Program.<Main>$(String[] args) in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Program.cs:line 36
+ ---> (Inner Exception #1) System.TimeoutException: second
+   at Probe.Orders.Extra.Second() in /home/runner/work/CodeMap/CodeMap/tests/TraceProbe/Extra.cs:line 22
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)<---
+
