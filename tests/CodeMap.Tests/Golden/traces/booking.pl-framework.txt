@@ -1,0 +1,7 @@
+System.InvalidOperationException: Nie można zarezerwować pokoju 12 ---> System.ArgumentException: A room is needed. A guest is needed.
+   w Booking.Infrastructure.Services.ReservationService.Book(String room, String guest, Int32 nights) w D:\a\booking\booking\server\src\Booking.Infrastructure\Services\ReservationService.cs:wiersz 20
+   w Booking.Api.Controllers.ReservationsController.Create(CreateReservationRequest request) w D:\a\booking\booking\server\src\Booking.Api\Controllers\ReservationsController.cs:wiersz 23
+   --- Koniec śladu stosu wyjątków wewnętrznych ---
+   w Booking.Api.Controllers.ReservationsController.Create(CreateReservationRequest request) w D:\a\booking\booking\server\src\Booking.Api\Controllers\ReservationsController.cs:wiersz 24
+   w lambda_method12(Closure , Object , Object[] )
+   w Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.SyncActionResultExecutor.Execute(IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)

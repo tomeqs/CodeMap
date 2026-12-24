@@ -125,6 +125,7 @@ after the edit. It only reads; it never edits files.
 | `explain_dependency` | why A depends on B |
 | `search_nodes` | finds nodes by name, kind or metric |
 | `call_flow` | what an entry point calls, with a sequence diagram |
+| `stack_trace` | a .NET stack trace read against the map: each frame's method and `file:line`, the chain to the throw site |
 | `diagram` | Mermaid diagrams |
 | `propose_refactorings` | concrete refactorings, checked by simulation |
 | `simulate` | tries changes on a copy of the map |
@@ -179,6 +180,7 @@ Details: [docs/analysis.md](docs/analysis.md#languages).
 | `L` | Layers | the layers computed from the code; upward dependencies in red |
 | `D` | DI | services by lifetime; captive dependencies in red, missing registrations in orange |
 | `E` | Flow | what an entry point calls, in order, with a sequence diagram (copy it as Mermaid) |
+| `T` | Trace | a pasted .NET stack trace (Ctrl+V on the map): its frames on their methods, from the entry down to the throw site in red |
 | `M` | Matrix | a dependency structure matrix; dependencies against the layers in red, above the diagonal |
 | `Z` | Auto | fly closer: namespaces open into types, types into members |
 

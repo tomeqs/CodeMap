@@ -3,6 +3,7 @@ import { METRICS } from '../data/model.js';
 import { LIFETIME_COLORS } from '../data/di.js';
 import { entryMethodsOf, flowIndex } from '../data/flow.js';
 import { FOCUS_VIEWS, dependencyTree, kindsText, treeJson, treeMarkdown, treeSummary } from '../data/dependencies.js';
+import { exceptionName, frameWhere, framesOf } from '../data/stacktrace.js';
 import { fmt, h, readPlace, restorePlace, shortName } from './dom.js';
 import { host } from '../data/host.js';
 
@@ -41,7 +42,7 @@ function copyText(event, text) {
 const MAX_ROWS = 500;
 
 /** Markdown to the clipboard (through the extension in VS Code); refused, the text is shown selected to copy by hand. */
-function copyMarkdown(button, text) {
+export function copyMarkdown(button, text) {
   if (host) {
     host.copy(text);
     return;
@@ -183,6 +184,7 @@ export class DetailsPanel {
     if (app.statusLine) body.append(h('div', { class: 'small muted' }, app.statusLine));
     const mode = app.selection?.nodeId === node.id ? app.selection.mode : null;
     if (mode === 'dependencies' || mode === 'dependents') this.dependencySection(body, node, mode);
+    this.traceFramesSection(body, node);
 
     this.diSection(body, node);
     this.couplingSection(body, node);
@@ -244,6 +246,36 @@ export class DetailsPanel {
 
     if (buttons.length) section.append(h('div', { class: 'btns' }, buttons));
     if (tree.found) section.append(this.dependencyList(tree, tree.start.length === 1 ? tree.start[0] : null));
+    body.append(section);
+  }
+
+  /** The frames of the pasted stack trace that ran in this element: where, at which line, and what threw there. */
+  traceFramesSection(body, node) {
+    const app = this.app;
+    const hits = framesOf(app.trace, node.id);
+    if (!hits.length) return;
+    const root = app.model.doc.source?.root;
+    const section = h('div', { class: 'section' }, h('h3', { title: 'The frames of the stack trace in this element' }, `In the stack trace (${hits.length})`));
+    for (const { exception, frame } of hits) {
+      const thrown = frame.index === 0 && app.trace.throwSites.has(node.id);
+      const where = frame.file ? `${frame.file.replace(/\\/g, '/').split('/').slice(-2).join('/')}:${frame.line}` : '';
+      const abs = root && node.location ? `${root.replace(/\\/g, '/').replace(/\/$/, '')}/${node.location.file}` : null;
+      const line = frameWhere(frame)?.line;
+      const open = host
+        ? h('a', { href: '#', title: 'Open the frame\'s line in the editor', onClick: (e) => (e.preventDefault(), app.openFrame(frame)) }, 'Open')
+        : abs && line ? h('a', { href: `vscode://file/${encodeURI(abs)}:${line}`, title: 'Open in VS Code' }, 'VS Code') : null;
+      section.append(
+        h('div', { class: 'trace-hit' + (thrown ? ' throws' : '') },
+          h('div', {}, h('b', {}, `Frame ${frame.index + 1}`), ` of ${exceptionName(exception)}`, thrown ? h('span', { class: 'chip danger' }, 'thrown here') : null),
+          h('div', { class: 'loc-line' }, where ? h('code', {}, where) : null, open),
+          frame.note ? h('div', { class: 'small muted' }, frame.note) : null,
+          frame.status === 'file' ? h('div', { class: 'small muted' }, 'Found by its file and line: the frame names another method (renamed, or an older build).') : null,
+          frame.lineOutside ? h('div', { class: 'small warn-text' }, `Line ${frame.line} is outside it now: the code changed since that build.`) : null,
+          exception.message && frame.index === 0 ? h('div', { class: 'small muted trace-message' }, exception.message.split('\n')[0]) : null,
+        ),
+      );
+    }
+
     body.append(section);
   }
 

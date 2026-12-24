@@ -806,6 +806,110 @@ try {
       }
     });
 
+    await test('a stack trace on the map: pasted, the Trace view with the throw site red, the frames, show only these, Markdown', async () => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+      const p = await context.newPage();
+      const errs = [];
+      p.on('pageerror', (error) => errs.push(`pageerror: ${error.message}`));
+      p.on('console', (message) => message.type() === 'error' && errs.push(`console: ${message.text()}`));
+      try {
+        await p.goto(query('/sample.codemap.json'));
+        await settled(p, 60000);
+        const all = await p.evaluate(() => window.codemap.view.units.length);
+        const text = await readFile(new URL('../../tests/CodeMap.Tests/Golden/traces/shop.request.txt', import.meta.url), 'utf8');
+
+        // T: an empty Trace view asks for a trace, its box in view
+        await p.keyboard.press('t');
+        await p.waitForSelector('#left .trace-input');
+        assert.equal(await p.evaluate(() => window.codemap.state.view), 'trace');
+        assert.match(await p.textContent('#hud'), /Stack trace: paste one/);
+
+        // Ctrl+V on the map
+        await p.mouse.click(640, 400);
+        await p.evaluate((text) => {
+          const data = new DataTransfer();
+          data.setData('text/plain', text);
+          document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        }, text);
+        await p.waitForFunction(() => window.codemap.trace);
+        await drained(p);
+        const trace = await p.evaluate(() => {
+          const app = window.codemap;
+          const t = app.trace;
+          const red = [...t.throwSites].map((id) => app.view.tints?.get(id)?.getHexString());
+          return { stats: t.stats, throws: [...t.throwSites], red, units: app.view.units.map((u) => u.id).sort(), nodes: [...t.nodes.keys()].sort(), types: [...new Set([...t.nodes.values()].map((n) => (n.typeNode ?? n).id))].sort() };
+        });
+        assert.deepEqual(trace.throws, ['M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money)']);
+        assert.deepEqual(trace.red, ['ff4d4d'], 'the throw site is red');
+        assert.equal(trace.stats.inCode, 8);
+        assert.equal(trace.stats.frames, 21);
+        assert.deepEqual(trace.units, trace.nodes, 'the view holds the trace\'s methods');
+        assert.match(await p.textContent('#hud'), /Stack trace: DomainException/);
+        assert.match(await p.textContent('#left .trace-summary'), /DomainException/);
+        assert.ok(await p.locator('#left .trace-outside').count() >= 1, 'runs of frames outside the code are folded');
+
+        // a method's tooltip: its frames (the one clearest of the panels and of the other methods)
+        await p.waitForTimeout(1300); // the camera flies to fit
+        const target = await p.evaluate(() => {
+          const app = window.codemap;
+          const rect = app.stage.canvas.getBoundingClientRect();
+          const left = document.getElementById('left').getBoundingClientRect().right;
+          const right = document.getElementById('right').getBoundingClientRect();
+          const points = app.view.units.map((u) => ({ id: u.id, p: app.stage.project(app.view.positionOf(u.id)) })).filter((x) => x.p);
+          const inside = points.filter(({ p }) => rect.left + p.x > left + 20 && (right.width === 0 || rect.left + p.x < right.left - 20) && p.y > 90 && p.y < rect.height - 130);
+          let best = null;
+          for (const a of inside) {
+            let clearance = Infinity;
+            for (const b of points) if (b !== a) clearance = Math.min(clearance, Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y));
+            if (!best || clearance > best.clearance) best = { ...a, clearance };
+          }
+
+          return best && { id: best.id, x: rect.left + best.p.x, y: rect.top + best.p.y };
+        });
+        assert.ok(target, 'a method of the trace in view');
+        await p.mouse.move(target.x, target.y);
+        await p.waitForSelector('#tooltip:not(.hidden) .t-trace');
+        assert.match(await p.textContent('#tooltip .t-trace'), /^frames? \d+/);
+
+        // a frame's row selects its method; the details say which frame it is
+        await p.click('#left .trace-frame.throws');
+        await p.waitForFunction((id) => window.codemap.selection?.nodeId === id, trace.throws[0]);
+        await p.waitForSelector('#right .trace-hit.throws');
+        assert.match(await p.textContent('#right'), /In the stack trace/);
+
+        // the filter
+        await p.fill('#left .trace-filter', 'Pricing');
+        assert.equal(await p.locator('#left .trace-frame').count(), 1);
+        await p.fill('#left .trace-filter', '');
+
+        // Markdown: the exception, its frames with the map's ids
+        await p.click('#left .trace button:text-is("Copy as Markdown")');
+        await p.waitForSelector('#left .trace button:text-is("Copied")');
+        const markdown = await p.evaluate(() => navigator.clipboard.readText());
+        assert.match(markdown, /^- \*\*Shop\.Domain\.Common\.DomainException\*\*: Cannot add EUR and USD/);
+        assert.match(markdown, /`M:Shop\.Domain\.Common\.Money\.EnsureSameCurrency\(/);
+        assert.match(markdown, /frames of Microsoft\.AspNetCore/);
+
+        // show only these: the trace's types in the other views, then the whole map again
+        await p.click('#left .trace button:text-is("Show only these")');
+        await p.waitForFunction(() => window.codemap.state.focus?.trace);
+        assert.equal(await p.evaluate(() => window.codemap.state.view), 'galaxy');
+        assert.deepEqual(await p.evaluate(() => window.codemap.view.units.map((u) => u.id).sort()), trace.types, 'the types of its methods');
+        assert.match(await p.textContent('#breadcrumb'), /Only the stack trace's 7 methods/);
+        await p.click('#breadcrumb .show-all');
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), all);
+
+        // clear: the empty view again
+        await p.evaluate(() => window.codemap.setView('trace'));
+        await p.click('#left .trace h3 button:text-is("clear")');
+        assert.equal(await p.evaluate(() => window.codemap.trace), null);
+        assert.equal(await p.evaluate(() => window.codemap.view.units.length), 0);
+        assert.deepEqual(errs, []);
+      } finally {
+        await context.close();
+      }
+    });
+
     await test('the worker and the main thread compute the same layout', async () => {
       const result = await page.evaluate(async () => {
         const app = window.codemap;

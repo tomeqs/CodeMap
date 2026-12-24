@@ -34,6 +34,9 @@ public sealed class CallFlow
 
         /// <summary>Not expanded: the flow is deeper or bigger than its limits.</summary>
         public bool Truncated { get; set; }
+
+        /// <summary>A stack trace's step: the exceptions thrown here (<c>InvalidOperationException</c>), noted on the sequence diagram.</summary>
+        public string? Throws { get; set; }
     }
 
     public sealed class Dispatch
@@ -447,7 +450,7 @@ public sealed class CallFlow
         }
 
         var start = Participant(root.Node);
-        steps.Add(new SeqStep("start", At: start, Label: CallLabel(root.Node)));
+        steps.Add(new SeqStep("start", At: start, Label: CallLabel(root.Node) + (root.Throws != null ? $" (throws {root.Throws})" : "")));
         Walk(root, start);
 
         static string Esc(string text) => Regex.Replace(text, "[<>;#\"]", m => $"#{(int)m.Value[0]};");
@@ -480,7 +483,7 @@ public sealed class CallFlow
         return sb.ToString();
     }
 
-    private static string? NoteOf(Step t) => t.Recursive ? "recursion" : t.Repeat ? "see above" : t.Truncated ? "…" : null;
+    private static string? NoteOf(Step t) => t.Throws != null ? $"throws {t.Throws}" : t.Recursive ? "recursion" : t.Repeat ? "see above" : t.Truncated ? "…" : null;
 
     /// <summary>A constructor step that calls anything (or would, but was followed earlier or cut off).</summary>
     private static bool Runs(Step t) => t.Children.Count > 0 || t.Repeat || t.Truncated || t.Recursive;

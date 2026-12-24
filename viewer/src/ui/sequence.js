@@ -52,7 +52,7 @@ export class SequencePanel {
 
     const picker = this.flow.tree.length > 1
       ? h('select', { onChange: (e) => ((this.rootIndex = Number(e.target.value)), this.render()), title: 'Entry method' },
-        this.flow.tree.map((t, i) => h('option', { value: i, selected: i === this.rootIndex }, callLabel(t.node))))
+        this.flow.tree.map((t, i) => h('option', { value: i, selected: i === this.rootIndex }, t.title ?? callLabel(t.node))))
       : null;
 
     const svg = this.renderSvg(root);
@@ -180,7 +180,8 @@ export class SequencePanel {
         continue;
       }
 
-      const g = el('g', { class: 'seq-msg' + (s.type === 'create' ? ' create' : '') + (s.note ? ' noted' : ''), 'data-id': s.id, tabindex: 0 });
+      const throws = s.note?.startsWith('throws ');
+      const g = el('g', { class: 'seq-msg' + (s.type === 'create' ? ' create' : '') + (s.note ? ' noted' : '') + (throws ? ' throws' : ''), 'data-id': s.id, tabindex: 0 });
       const x1 = x[s.from];
       const x2 = x[s.to];
       const label = `${row.number}. ${s.label}${s.via ? `  ·  ${s.via}` : ''}${s.note ? `  (${s.note})` : ''}`;
@@ -246,6 +247,7 @@ function standalone(svg) {
     .seq-msg.create .seq-line { stroke-dasharray: 5 4; }
     .seq-label { fill: #e6ecff; }
     .seq-msg.noted .seq-label { fill: #ffb74d; }
+    .seq-msg.throws .seq-label { fill: #ff6b6b; }
     .seq-start { fill: #35c9a5; font-weight: 600; }
     .seq-frame { fill: rgba(110,168,255,0.04); stroke: #56617f; }
     .seq-frame-tag { fill: #1a2440; stroke: #56617f; }

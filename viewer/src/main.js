@@ -12,6 +12,7 @@ import { computeLayers } from './data/layering.js';
 import { buildMatrix } from './data/matrix.js';
 import { buildDiGraph } from './data/di.js';
 import { buildCallFlow, findEntryPoints } from './data/flow.js';
+import { buildStackTrace, frameWhere, framesOf, parseStackTrace, traceSummary, traceTip } from './data/stacktrace.js';
 import { DetailsPanel } from './ui/details.js';
 import { Sidebar, renderLegend } from './ui/sidebar.js';
 import { clear, debounce, fmt, h, shortName } from './ui/dom.js';
@@ -39,6 +40,9 @@ const maxUnits = () => {
   return Number(params.get('maxUnits')) || { gpu: 100000, worker: 15000 }[kind] || 7000;
 };
 const NEXT_LEVEL = { project: 'namespace', namespace: 'type', type: 'member' };
+/** Throw sites (red) and where an exception that wraps another was thrown (orange) in the Trace view. */
+const THROW_COLOR = '#ff4d4d';
+const WRAP_COLOR = '#ff9f43';
 /** Views that show one level of detail at a time (the level buttons apply). */
 const LEVEL_VIEWS = new Set(['galaxy', 'layers', 'matrix']);
 /** Where what is hidden on a map is remembered: by the path of what was analyzed (or its name). */
@@ -85,7 +89,7 @@ class App {
     const model = perf.time('model', () => new CodeModel(doc));
     this.view?.deactivate();
     // A new graph gets new views: free the GPU memory of the old ones.
-    for (const view of [this.galaxy, this.city, this.layers, this.diView, this.flowView, this.zoomView, this.matrix]) view?.dispose();
+    for (const view of [this.galaxy, this.city, this.layers, this.diView, this.flowView, this.traceView, this.zoomView, this.matrix]) view?.dispose();
     this.sequence.hide();
     this.model = model;
     this.entryPoints = null;
@@ -96,6 +100,12 @@ class App {
     this.flowView = new LayeredView(this.stage, model, this.labels);
     this.flowView.labelText = shortName;
     this.flowView.radiusScale = 2.4;
+    this.traceView = new LayeredView(this.stage, model, this.labels);
+    this.traceView.labelText = shortName;
+    this.traceView.radiusScale = 2.4;
+    this.traceView.unitLabelsFirst = true; // a frame's method is what the reader looks for
+    // A stack trace pasted for another map is read again on this one.
+    this.trace = this.traceText ? buildStackTrace(model, this.traceText) : null;
     this.zoomView = new ZoomView(this.stage, model, this.labels);
     this.zoomView.onUnitsChanged = () => this.onZoomUnits();
     this.matrix = new MatrixView(this.stage, model, this.labels);
@@ -173,9 +183,15 @@ class App {
 
     this.model = model;
     this.entryPoints = null;
-    for (const view of [this.galaxy, this.city, this.layers, this.diView, this.flowView, this.zoomView, this.matrix]) view.model = model;
+    for (const view of [this.galaxy, this.city, this.layers, this.diView, this.flowView, this.traceView, this.zoomView, this.matrix]) view.model = model;
     this.applyModelWords(model);
     const s = this.state;
+    // The stack trace on the new code: its frames are matched again (a fixed line may now be inside its method).
+    if (this.traceText) {
+      this.trace = buildStackTrace(model, this.traceText);
+      if (s.focus?.trace) s.focus = this.trace.nodes.size ? { trace: true, ids: [...this.trace.nodes.keys()] } : null;
+    }
+
     if (s.view === 'di' && !model.doc.analysis?.di) {
       s.view = 'galaxy';
       this.activateView();
@@ -191,7 +207,7 @@ class App {
 
     // The camera stays where the user left it: a view they moved keeps it (userMoved), one they did not is framed
     // again when its layout settles. Units and links that are the same stay where they are (keepLayout).
-    const layouts = [this.galaxy, this.layers, this.diView, this.flowView];
+    const layouts = [this.galaxy, this.layers, this.diView, this.flowView, this.traceView];
     for (const view of layouts) view.keepLayout = true;
     this.city.keepCamera = true;
     this.matrix.keepCamera = true;
@@ -307,7 +323,7 @@ class App {
   activateView() {
     this.view?.deactivate();
     const galaxy = this.state.semantic ? this.zoomView : this.galaxy;
-    this.view = { galaxy, city: this.city, layers: this.layers, di: this.diView, flow: this.flowView, matrix: this.matrix }[this.state.view] ?? galaxy;
+    this.view = { galaxy, city: this.city, layers: this.layers, di: this.diView, flow: this.flowView, trace: this.traceView, matrix: this.matrix }[this.state.view] ?? galaxy;
     this.view.activate();
     this.applyOptions();
     document.querySelectorAll('#view-toggle button').forEach((b) => b.classList.toggle('active', b.dataset.view === this.state.view));
@@ -346,7 +362,7 @@ class App {
 
   applyOptions() {
     const s = this.state;
-    for (const view of [this.galaxy, this.layers, this.diView, this.flowView, this.zoomView]) view.setOptions({ flowAll: s.flowAll, labels: s.labels, autoRotate: s.autoRotate, particles: s.particles });
+    for (const view of [this.galaxy, this.layers, this.diView, this.flowView, this.traceView, this.zoomView]) view.setOptions({ flowAll: s.flowAll, labels: s.labels, autoRotate: s.autoRotate, particles: s.particles });
     this.city.setOptions({ allArcs: s.allArcs, labels: s.labels, particles: s.particles });
     this.matrix.setOptions({ labels: s.labels });
   }
@@ -360,12 +376,14 @@ class App {
       this.state.flowRoots = [entry.node.id];
     }
 
-    if (view !== 'flow') this.sequence.hide();
+    // The diagram is the flow's or the trace's: another view, another diagram.
+    if (view !== this.state.view) this.sequence.hide();
     this.state.view = view;
     this.statusLine = '';
     this.activateView();
     this.sidebar.renderFilters();
     this.rebuild();
+    if (view === 'trace' && !this.trace) this.openTracePanel();
   }
 
   setLevel(level) {
@@ -415,10 +433,14 @@ class App {
     const model = this.model;
     const semantic = s.semantic && s.view === 'galaxy';
     // Show only these: worked out again for the current level and filters.
-    if (s.focus && !model.get(s.focus.root)) s.focus = null;
+    if (s.focus && !(s.focus.ids ? s.focus.ids.some((id) => model.get(id)) : model.get(s.focus.root))) s.focus = null;
     s.focusIds = null;
     this.focusTree = null;
-    if (s.focus && FOCUS_VIEWS.has(s.view)) {
+    if (s.focus?.ids && FOCUS_VIEWS.has(s.view)) {
+      // A stack trace's methods: they and what they are in, at every level.
+      s.focusIds = new Set();
+      for (const id of s.focus.ids) for (let n = model.get(id); n && !s.focusIds.has(n.id); n = n.parent ? model.get(n.parent) : null) s.focusIds.add(n.id);
+    } else if (s.focus && FOCUS_VIEWS.has(s.view)) {
       const tree = dependencyTree(model, s.focus.root, s, s.focus.direction);
       // Its element hidden (or filtered out): the whole map again, not an empty one.
       if (tree?.start.length) {
@@ -512,6 +534,25 @@ class App {
       for (const link of flow.links) link.violation = link.recursive ? 'warning' : null;
       this.flowView.build([...flow.nodes.values()], flow.links, { ...s, level: 'member' }, { layerOf, layers });
       this.sequence.update(flow);
+    } else if (s.view === 'trace') {
+      // The entry (the last frame in the code) on the top plane, one plane lower per call, the throw site at the bottom.
+      const trace = this.trace;
+      const top = trace?.stats.depth ?? 0;
+      const layerOf = new Map([...(trace?.depthOf ?? [])].map(([id, depth]) => [id, top - depth]));
+      const counts = new Array(top + 1).fill(0);
+      for (const depth of trace?.depthOf.values() ?? []) counts[depth]++;
+      const layers = trace?.nodes.size ? counts.map((_, i) => {
+        const depth = top - i;
+        return { title: `${depth === 0 ? 'Entry' : `Call depth ${depth}`} · ${counts[depth]}`, color: traceColor(depth, top + 1) };
+      }) : [];
+      const tints = new Map();
+      for (const id of trace?.wrapSites ?? []) tints.set(id, WRAP_COLOR);
+      for (const id of trace?.throwSites ?? []) tints.set(id, THROW_COLOR);
+      const links = trace?.links ?? [];
+      for (const link of links) link.violation = link.recursive ? 'warning' : null;
+      this.traceView.build([...(trace?.nodes.values() ?? [])], links, { ...s, level: 'member' }, { layerOf, layers, tints });
+      if (trace) this.sequence.update(trace);
+      else this.sequence.hide();
     } else {
       const scope = s.scope ? model.get(s.scope) : null;
       const cityState = { ...s, level: 'type', scope: scope && scope.levelIndex <= 1 ? scope.id : null };
@@ -561,6 +602,8 @@ class App {
     this.details.show(node, this.selection.unitId ? this.model.get(this.selection.unitId).level : node.level);
     if (focus && this.selection.unitId) this.view.focus(this.selection.unitId);
     this.updateHud();
+    // The trace's list marks the frames of what is selected.
+    if (this.trace && this.sidebar.showsTrace()) this.sidebar.renderFilters();
   }
 
   highlightMode(mode) {
@@ -759,8 +802,98 @@ class App {
   /** From the sequence diagram: select a method in the 3D flow (or wherever it is visible). */
   selectInFlow(id) {
     // Created types are not methods of the flow: show their details without leaving it.
-    if (this.state.view === 'flow') this.select(id, { focus: this.flowView.byId?.has(id) });
+    if (this.state.view === 'flow' || this.state.view === 'trace') this.select(id, { focus: this.view.byId?.has(id) });
     else this.reveal(id);
+  }
+
+  // ------------------------------------------------------------------ stack traces
+
+  /** Reads a pasted stack trace and shows it in the Trace view; false when the text has no frames. */
+  showTrace(text) {
+    if (!this.model) return false;
+    const trace = buildStackTrace(this.model, text);
+    if (!trace.exceptions.some((e) => e.frames.length)) {
+      this.toast('No stack frames found: paste the text of an exception, with its “at …” lines.');
+      return false;
+    }
+
+    this.trace = trace;
+    this.traceText = text;
+    this.traceDraft = text;
+    this.traceFilter = '';
+    const s = this.state;
+    if (s.focus?.trace) s.focus = null;
+    this.statusLine = '';
+    this.selection = null;
+    this.details.hide();
+    if (s.view !== 'trace' || this.view !== this.traceView) {
+      s.view = 'trace';
+      this.sequence.hide();
+      this.activateView();
+    }
+
+    this.traceView.userMoved = false;
+    this.rebuild();
+    this.openTracePanel(false);
+    if (!trace.nodes.size) this.toast('None of its frames is in the analyzed code: is it the right map?', 'info');
+    return true;
+  }
+
+  clearTrace() {
+    this.trace = null;
+    this.traceText = null;
+    this.traceDraft = '';
+    this.traceFilter = '';
+    this.sequence.hide();
+    const focus = this.state.focus?.trace;
+    if (focus) this.state.focus = null;
+    if (this.state.view === 'trace' || focus) this.rebuild();
+    this.openTracePanel();
+  }
+
+  /** The Stack trace panel in view: the left panel open on Filters, the box focused when there is no trace yet. */
+  openTracePanel(focus = true) {
+    this.setLeftCollapsed?.(false);
+    document.querySelector('#left .tabs button[data-tab="filters"]:not(.active)')?.click();
+    this.sidebar.renderFilters();
+    if (focus && !this.trace) document.querySelector('#tab-filters .trace-input')?.focus();
+  }
+
+  /** A frame of the list: its method selected (and the camera on it), with the frame in the HUD. */
+  selectFrame(frame) {
+    const node = frame.node;
+    if (!node) {
+      const file = frame.file?.split(/[\\/]/).pop();
+      return this.toast(frame.status === 'missing' ? `${file} is not on the map.` : `Outside the analyzed code: ${frame.method}`, 'info');
+    }
+
+    if (this.view.byId?.has(node.id) || this.unitFor(node)) this.select(node.id, { focus: true });
+    else this.reveal(node.id);
+    const e = this.trace.exceptions.find((x) => x.frames.includes(frame));
+    this.statusLine = `Frame ${frame.index + 1} of ${e?.type ? e.type.split('.').pop() : 'the trace'}${frame.line ? ` · line ${frame.line}` : ''}${frame.note ? ` · ${frame.note}` : ''}${frame.lineOutside ? ' · outside the method now: the code changed' : ''}`;
+    this.updateHud();
+  }
+
+  /** A frame's code: its line in the editor (VS Code), else its method on the map. */
+  openFrame(frame) {
+    const at = frameWhere(frame);
+    if (at?.onMap && host) return host.openFile(at.file, at.line);
+    this.selectFrame(frame);
+  }
+
+  /** Only the trace's methods and their types in the other views (the galaxy when the trace is on screen). */
+  showOnlyTrace() {
+    if (!this.trace?.nodes.size) return;
+    const s = this.state;
+    if (!FOCUS_VIEWS.has(s.view) || s.semantic) {
+      s.view = 'galaxy';
+      s.semantic = false;
+      this.sequence.hide();
+      this.activateView();
+    }
+
+    this.view.userMoved = false;
+    this.setState({ focus: { trace: true, ids: [...this.trace.nodes.keys()] }, scope: null });
   }
 
   // ------------------------------------------------------------------ automation (codemap mcp's render_map, the smoke tests)
@@ -851,14 +984,14 @@ class App {
       return this.select(id);
     }
 
-    if ((s.view === 'di' || s.view === 'flow') && !this.view.byId?.has(id)) {
-      // Not part of the container graph / the call flow: show it in the galaxy instead.
+    if ((s.view === 'di' || s.view === 'flow' || s.view === 'trace') && !this.view.byId?.has(id)) {
+      // Not part of the container graph / the call flow / the trace: show it in the galaxy instead.
       s.view = 'galaxy';
       this.activateView();
       changed = true;
     }
 
-    if (s.view === 'di' || s.view === 'flow') {
+    if (s.view === 'di' || s.view === 'flow' || s.view === 'trace') {
       // nothing to adjust: these views show a fixed set of nodes
     } else if (LEVEL_VIEWS.has(s.view)) {
       const visible = this.view.byId?.has(id) && !changed;
@@ -939,7 +1072,9 @@ class App {
   drill(id) {
     const node = this.model.get(id);
     if (!node) return;
-    // In VS Code a double click on a method (or anything in the call flow) opens its code.
+    // In VS Code a double click on a method (or anything in the call flow) opens its code; in the trace, at its frame's line.
+    const frame = this.state.view === 'trace' ? framesOf(this.trace, id)[0]?.frame : null;
+    if (host && frame) return this.openFrame(frame);
     if (host && node.location && (node.level === 'member' || this.state.view === 'flow')) return host.openFile(node.location.file, node.location.line);
     if (this.state.view === 'city') {
       if (node.levelIndex <= 1) {
@@ -953,7 +1088,7 @@ class App {
     if (this.view === this.zoomView) return this.zoomView.zoomInto(id);
     const next = NEXT_LEVEL[node.level];
     if (!next || node.external) return;
-    if (this.state.view === 'di' || this.state.view === 'flow') return this.view.focus(id);
+    if (this.state.view === 'di' || this.state.view === 'flow' || this.state.view === 'trace') return this.view.focus(id);
     this.state.level = next;
     this.state.scope = node.id;
     this.view.userMoved = false;
@@ -1000,7 +1135,8 @@ class App {
     clear(el);
     const s = this.state;
     const tree = this.focusTree;
-    if (!s.scope && !tree) return el.classList.add('hidden');
+    const traceFocus = s.focus?.ids && s.focusIds ? s.focus.ids.filter((id) => this.model.get(id)).length : 0;
+    if (!s.scope && !tree && !traceFocus) return el.classList.add('hidden');
     el.classList.remove('hidden');
     if (s.scope) {
       const chain = [];
@@ -1017,6 +1153,14 @@ class App {
       const what = tree.direction === 'dependencies' ? 'and its dependencies' : 'and what depends on it';
       el.append(
         h('span', { class: 'only', title: `${shortName(tree.root)} ${what}: ${treeSummary(this.model, tree)}` }, `Only ${shortName(tree.root)} ${what} (${tree.found})`),
+        h('button', { class: 'show-all', title: 'Show the whole map again', onClick: () => this.showAll() }, 'Show all'),
+      );
+    }
+
+    if (traceFocus) {
+      if (s.scope) el.append(h('span', { class: 'sep' }, '·'));
+      el.append(
+        h('span', { class: 'only', title: this.trace ? traceSummary(this.trace) : '' }, `Only the stack trace's ${traceFocus} method${traceFocus === 1 ? '' : 's'} and their types`),
         h('button', { class: 'show-all', title: 'Show the whole map again', onClick: () => this.showAll() }, 'Show all'),
       );
     }
@@ -1062,6 +1206,14 @@ class App {
       const from = roots.length === 1 ? shortName(roots[0]) : `${(roots[0]?.ownerNode ?? roots[0]?.typeNode)?.name ?? ''} (${roots.length} entry methods)`;
       lines[lines.length - 1] = `${fmt(methods)} methods in ${fmt(types)} ${this.levelWord('type', types)} · depth ${depth}${truncated ? ` (cut at ${maxDepth})` : ''}`;
       lines.unshift(`Call flow from ${from}`);
+    }
+
+    if (view === 'trace') {
+      if (this.trace) {
+        const { methods, types, inCode, frames } = this.trace.stats;
+        lines[lines.length - 1] = `${fmt(methods)} method${methods === 1 ? '' : 's'} in ${fmt(types)} ${this.levelWord('type', types)} · ${fmt(inCode)} of ${fmt(frames)} frames in the code`;
+        lines.unshift(`Stack trace: ${traceSummary(this.trace)}`);
+      } else lines.splice(0, lines.length, 'Stack trace: paste one (Ctrl+V on the map, or the box in the panel)');
     }
 
     const hidden = this.model.hiddenPresent(this.state.hidden).length;
@@ -1164,6 +1316,7 @@ class App {
       this.legend.classList.toggle('wide', collapsed);
     };
     leftToggle.addEventListener('click', () => setCollapsed(!left.classList.contains('collapsed')));
+    this.setLeftCollapsed = setCollapsed;
     // On small screens the map comes first; filters open on demand.
     if (window.innerWidth < 900) setCollapsed(true);
 
@@ -1190,6 +1343,7 @@ class App {
       else if (e.key === 'l' || e.key === 'L') this.setView('layers');
       else if (e.key === 'd' || e.key === 'D') this.setView('di');
       else if (e.key === 'e' || e.key === 'E') this.setView('flow');
+      else if (e.key === 't' || e.key === 'T') this.setView('trace');
       else if (e.key === 'm' || e.key === 'M') this.setView('matrix');
       else if (e.key === 'z' || e.key === 'Z') this.setLevel(this.state.semantic && this.state.view === 'galaxy' ? 'type' : 'auto');
       else if (e.key === 'f' || e.key === 'F') this.view.fit(true);
@@ -1202,6 +1356,22 @@ class App {
         } else if (this.selection) this.select(null);
         else this.goUp();
       }
+    });
+
+    // Ctrl+V on the map (not in a text field): a stack trace goes straight to the Trace view.
+    window.addEventListener('paste', (e) => {
+      if (!this.model || this.projects?.visible) return;
+      const t = e.target;
+      const typing = (t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(t.type)) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t?.isContentEditable;
+      if (typing) return;
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (!parseStackTrace(text).exceptions.some((x) => x.frames.length)) {
+        if (this.state.view === 'trace') this.toast('No stack frames in what was pasted: copy the text of an exception, with its “at …” lines.');
+        return;
+      }
+
+      e.preventDefault();
+      this.showTrace(text);
     });
   }
 
@@ -1291,6 +1461,7 @@ class App {
     if (m.types !== undefined) parts.push(`${fmt(m.types)} types`);
     if (m.ca !== undefined) parts.push(`used by ${fmt(m.ca)} · uses ${fmt(m.ce)}`);
     if (m.commits) parts.push(`${fmt(m.commits)} commits`);
+    const tip = this.state.view === 'trace' && this.trace ? traceTip(this.trace, id) : null;
     // DOM append() would print "null" for the missing rows.
     clear(this.tooltip).append(...[
       h('div', { class: 't-kind', style: { color: kindColor(node.kind) } }, node.kind + (node.external ? ' · external' : '')),
@@ -1298,6 +1469,7 @@ class App {
       node.fullName && node.fullName !== node.name ? h('div', { class: 't-full' }, node.fullName) : null,
       parts.length ? h('div', { class: 't-metrics' }, parts.join(' · ')) : null,
       node.tags.length ? h('div', { class: 't-metrics' }, node.tags.slice(0, 4).join(' · ')) : null,
+      tip ? h('div', { class: 't-trace' }, tip) : null,
     ].filter(Boolean));
     this.placeTooltip(e);
   }
@@ -1462,6 +1634,12 @@ function samePath(a, b) {
 function flowColor(depth, count) {
   const t = count <= 1 ? 0 : depth / (count - 1);
   return `hsl(${38 + t * 172}, 80%, 62%)`;
+}
+
+/** Trace planes: blue at the entry, violet towards the throw site (which is red itself). */
+function traceColor(depth, count) {
+  const t = count <= 1 ? 0 : depth / (count - 1);
+  return `hsl(${205 + t * 70}, 65%, 64%)`;
 }
 
 /** Layer tints from teal (foundation) to violet (top). */

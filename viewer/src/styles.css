@@ -372,6 +372,7 @@ a:hover { text-decoration: underline; }
 #tooltip .t-name { font-weight: 700; font-size: 13px; }
 #tooltip .t-full { color: var(--faint); font-size: 11px; word-break: break-all; }
 #tooltip .t-metrics { color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+#tooltip .t-trace { color: var(--warn); margin-top: 4px; }
 
 #legend {
   position: absolute;
@@ -424,6 +425,40 @@ a:hover { text-decoration: underline; }
 #breadcrumb:not(.hidden) ~ #hud { top: calc(114px + var(--safe-top)); }
 
 /* ---------------------------------------------------------------- call flow / sequence diagram */
+/* Stack trace panel: the paste box, then each exception with its frames (runs outside the code folded). */
+.trace-input { width: 100%; resize: vertical; min-height: 54px; font: 11px/1.4 var(--mono); background: rgba(0, 0, 0, 0.3); color: var(--text); border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px 8px; }
+.trace-input:focus, .trace-filter:focus { outline: 1px solid var(--accent); }
+.trace-summary { font-weight: 600; color: #ffb0b0; word-break: break-word; }
+.trace-filter { width: 100%; margin: 2px 0 6px; font: inherit; font-size: 12px; background: rgba(0, 0, 0, 0.25); color: var(--text); border: 1px solid var(--panel-border); border-radius: 8px; padding: 4px 8px; }
+.trace-list { display: flex; flex-direction: column; gap: 8px; }
+.trace-exc { min-width: 0; }
+.trace-head { font-size: 12px; padding: 2px 4px; border-left: 2px solid var(--warn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trace-head.thrown { border-left-color: var(--danger); }
+.trace-frame { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px; border-radius: 6px; font-size: 12px; min-width: 0; cursor: pointer; }
+.trace-frame .body { min-width: 0; flex: 1; }
+.trace-frame .meta { display: flex; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.trace-frame:hover { background: rgba(110, 168, 255, 0.1); }
+.trace-frame:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.trace-frame.selected { background: rgba(110, 168, 255, 0.18); }
+.trace-frame .n { color: var(--faint); font-size: 10px; min-width: 18px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.trace-frame .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.trace-frame .note { color: var(--faint); font-size: 10px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.trace-frame .where { color: var(--faint); font: 10px var(--mono); flex: none; }
+.trace-frame .where.moved { color: var(--warn); }
+.trace-frame .badge { font-size: 10px; color: var(--warn); white-space: nowrap; flex: none; }
+.trace-frame.throws .name { color: #ff8f8f; font-weight: 600; }
+.trace-frame.outside, .trace-frame.missing { cursor: default; }
+.trace-frame.outside .name { color: var(--faint); }
+.trace-frame.missing .name { color: var(--muted); font-style: italic; }
+.trace-outside > summary { cursor: pointer; list-style: none; color: var(--faint); font-size: 11px; padding: 1px 4px 1px 28px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trace-outside > summary::-webkit-details-marker { display: none; }
+.trace-outside > summary::before { content: '▸ '; }
+.trace-outside[open] > summary::before { content: '▾ '; }
+.trace-hit { padding: 6px 8px; margin: 4px 0; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border-left: 2px solid var(--accent); }
+.trace-hit.throws { border-left-color: var(--danger); background: rgba(255, 107, 107, 0.06); }
+.trace-hit .chip { margin-left: 6px; }
+.trace-message { word-break: break-word; }
+.warn-text { color: var(--warn); }
 .flow-roots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .flow-roots .chip { margin: 0; }
 .entry-select { width: 100%; }
@@ -465,6 +500,7 @@ a:hover { text-decoration: underline; }
 .seq-msg.create .seq-line { stroke-dasharray: 5 4; }
 .seq-msg .seq-label { fill: var(--text); }
 .seq-msg.noted .seq-label { fill: var(--warn); }
+.seq-msg.throws .seq-label { fill: var(--danger); }
 .seq-msg:hover .seq-line, .seq-msg:focus .seq-line { stroke: var(--accent); stroke-width: 2; }
 .seq-msg:hover .seq-label, .seq-msg:focus .seq-label { fill: var(--accent); }
 .seq-msg:focus { outline: none; }

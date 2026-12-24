@@ -210,7 +210,7 @@ export function entryMethodsOf(model, type) {
 }
 
 /** Unique methods and call / dispatch links of a flow tree, with the shortest call depth of each method. */
-function flowGraph(tree) {
+export function flowGraph(tree) {
   const nodes = new Map();
   const links = new Map();
   const depthOf = new Map();
@@ -356,7 +356,7 @@ export function sequenceOf(root) {
   };
 
   const start = participant(root.node);
-  steps.push({ type: 'start', at: start, label: callLabel(root.node), id: root.id });
+  steps.push({ type: 'start', at: start, label: callLabel(root.node) + (root.throws ? ` (throws ${root.throws})` : ''), id: root.id });
   walk(root, start);
   return { participants, steps };
 }
@@ -404,7 +404,7 @@ export function toMermaid(root) {
 }
 
 function noteOf(t) {
-  return t.recursive ? 'recursion' : t.repeat ? 'see above' : t.truncated ? '…' : null;
+  return t.throws ? `throws ${t.throws}` : t.recursive ? 'recursion' : t.repeat ? 'see above' : t.truncated ? '…' : null;
 }
 
 /** A constructor step that calls anything (or would, but was followed earlier or cut off). */

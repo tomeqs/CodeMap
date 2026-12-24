@@ -30,6 +30,34 @@ browser, the editor integrations, the GPU and the AR glasses mode.
   * It can be copied as **Mermaid** (paste it into GitHub, GitLab, Notion or docs) or downloaded as `.mmd` / `.svg`.
   * You choose the entry point in Insights (*Entry points*), in the list in the view, or with the *Call flow ↘* button
     on any method.
+* **Trace** (`T`): a .NET stack trace on the map. Paste the text of an exception (`Exception.ToString()`, a log, a
+  crash report) with Ctrl+V anywhere on the map, or into the box in the *Stack trace* panel on the left.
+  * Each frame is matched to its method on the map. Compiler-generated names count as the member they belong to:
+    lambdas, async and iterator state machines (`<PlaceAsync>d__4.MoveNext`), local functions, closures, accessors
+    (`get_Total` is the property `Total`), operators, constructors and static constructors, generic, nested and
+    explicit interface members, and top-level statements. Overloads are told apart by their parameter types, then by
+    the frame's line.
+  * The trace's paths can come from another machine (a build server, a container): files are matched by the end of
+    their path. A method that is no longer on the map is found by its file and line (*by file:line*). A frame whose
+    line is no longer inside its method is flagged: the code changed since the build.
+  * Traces in other languages work too (.NET Framework's `w … w …:wiersz 42`, `bei … in …:Zeile 42`…), as do inner
+    exceptions (` ---> `), `AggregateException`'s `(Inner Exception #1)`, async boundaries, Mono's format and a log
+    with several traces.
+  * One plane per call depth: the entry (the last frame in the code) at the top, the method that threw at the bottom,
+    in red. A method that caught an inner exception and threw the outer one is orange. A method's tooltip says which
+    frames ran in it, and how many frames outside the code (.NET, ASP.NET, packages) ran between it and its caller.
+  * The panel lists each exception with its frames, from where it was thrown down. Runs of frames outside the code
+    are folded (*14 frames of Microsoft.AspNetCore*), and a filter narrows the list.
+    * A click selects the frame's method (the details say which frame it is, and its line).
+    * A double-click opens the line in VS Code, or shows the method on the map in the browser.
+    * **Sequence diagram:** the chain as messages between types, *throws DomainException* on the throw site.
+    * **Copy as Markdown:** the exceptions and frames with the map's ids and `file:line`, for an issue, a review or a
+      prompt.
+    * **Show only these:** the trace's methods and their types in the other views.
+  * For an AI agent: `codemap mcp`'s `stack_trace` tool reads a trace the same way ([MCP](mcp.md)).
+
+  ![The Trace view: an ASP.NET request's DomainException, from the middleware at the top down to Money.EnsureSameCurrency in red, the frames in the panel](img/trace.png)
+
 * **Matrix** (`M`): a dependency structure matrix (DSM) in 3D.
   * The projects, namespaces or types (TypeScript: packages, folders, files) are on both axes in the same order, with
     one tile each on the diagonal.

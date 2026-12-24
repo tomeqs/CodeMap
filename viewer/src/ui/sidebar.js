@@ -6,6 +6,7 @@ import { clear, fmt, h, readPlace, restorePlace, shortName } from './dom.js';
 import { host } from '../data/host.js';
 import { rememberRenderer, rendererPreference } from '../gpu/renderer.js';
 import { layoutKind } from '../layout/engine.js';
+import { traceSection } from './trace.js';
 
 /** Left panel: filters, insights (cycles, hotspots, dead code...) and data info. */
 export class Sidebar {
@@ -81,6 +82,7 @@ export class Sidebar {
     ];
 
     if (state.view === 'flow') el.append(this.flowSection());
+    if (this.showsTrace()) el.append(traceSection(app));
 
     const appearance = h('div', { class: 'section' }, h('h3', {}, 'Appearance'));
     appearance.append(h('div', { class: 'row' }, h('label', {}, 'Colour'), select(state.colorMode, colorOptions, (v) => app.setState({ colorMode: v }, 'recolor'))));
@@ -205,9 +207,16 @@ export class Sidebar {
       h('div', { class: 'section small faint' },
         h('div', {}, 'Drag – rotate · right-drag – pan · wheel – zoom'),
         h('div', {}, 'Click – select · double-click – drill in · Shift+click – path'),
-        h('div', {}, 'Keys: / search · 1-4 level · Z auto zoom · G/C/L/D/E view · F fit · H hide · Esc back'),
+        h('div', {}, 'Keys: / search · 1-4 level · Z auto zoom · G/C/L/D/E/T/M view · F fit · H hide · Esc back'),
+        h('div', {}, 'Ctrl+V on the map: a stack trace in the Trace view'),
       ),
     );
+  }
+
+  /** The Stack trace panel: in the Trace view, and while the map shows only the trace's methods. */
+  showsTrace() {
+    const { app } = this;
+    return app.state?.view === 'trace' || (!!app.trace && !!app.state?.focus?.trace);
   }
 
   /** What the user took off the map (Hide, H): each can be shown again; a click on its name shows it on the map. */
@@ -606,6 +615,10 @@ export function renderLegend(el, app) {
   } else if (state.view === 'flow') {
     el.append(line(EDGE_KINDS.calls.color, 'calls'), line(EDGE_KINDS.implements.color, 'dispatch to implementation'), line(VIOLATION_COLORS.warning, 'recursion'));
     el.append(h('span', { class: 'li faint' }, 'top plane = entry point · each plane = one call deeper'));
+    return;
+  } else if (state.view === 'trace') {
+    el.append(item('#ff4d4d', 'thrown here'), item('#ff9f43', 'wraps an inner exception'), line(EDGE_KINDS.calls.color, 'calls (frame to frame)'), line(VIOLATION_COLORS.warning, 'recursion'));
+    el.append(h('span', { class: 'li faint' }, 'top plane = entry (last frame in the code) · each plane = one call deeper'));
     return;
   } else if (state.view === 'di') {
     for (const l of LIFETIMES) el.append(item(l.color, `${l.title} plane`));

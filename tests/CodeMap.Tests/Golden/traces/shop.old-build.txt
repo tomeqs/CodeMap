@@ -1,0 +1,24 @@
+2026-11-30 09:14:02.118 +01:00 [ERR] HTTP POST /orders responded 500 in 12.4 ms
+System.InvalidOperationException: Pricing failed for order 7d1c
+ ---> Shop.Domain.Common.DomainException: Cannot add EUR and USD
+   at Shop.Domain.Common.Money.EnsureSameCurrency(Money left, Money right) in C:\agent\_work\3\s\src\Shop.Domain\Common\Money.cs:line 20
+   at Shop.Domain.Common.Money.op_Addition(Money left, Money right) in C:\agent\_work\3\s\src\Shop.Domain\Common\Money.cs:line 10
+   at Shop.Domain.Orders.Order.<>c.<get_Total>b__22_0(Money sum, OrderLine line) in C:\agent\_work\3\s\src\Shop.Domain\Orders\Order.cs:line 27
+   at System.Linq.Enumerable.Aggregate[TSource,TAccumulate](IEnumerable`1 source, TAccumulate seed, Func`3 func)
+   at Shop.Domain.Orders.Order.get_Total() in C:\agent\_work\3\s\src\Shop.Domain\Orders\Order.cs:line 27
+   at Shop.Application.Pricing.PriceCalculator.Compute(Order order, Customer customer, String coupon) in C:\agent\_work\3\s\src\Shop.Application\Pricing\PricingCalculator.cs:line 23
+   --- End of inner exception stack trace ---
+   at Shop.Application.Orders.PlaceOrderHandler.HandleAsync(PlaceOrderCommand command, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Application\Orders\PlaceOrderHandler.cs:line 44
+   at Shop.Api.Controllers.OrdersController.Place(PlaceOrderCommand command, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Api\Controllers\OrdersController.cs:line 23
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.TaskOfIActionResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+2026-11-30 09:14:05.530 +01:00 [ERR] HTTP GET /orders/7d1c responded 500 in 3.1 ms
+System.Text.Json.JsonException: The JSON value could not be converted to Shop.Domain.Orders.OrderStatus. Path: $.status
+   at System.Text.Json.ThrowHelper.ThrowJsonException(String message)
+   at Shop.Api.Serialization.ShopJsonContext.OrderStatusConverter.Read(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options) in C:\agent\_work\3\s\src\Shop.Api\obj\Release\net8.0\System.Text.Json.SourceGeneration\ShopJsonContext.OrderStatus.g.cs:line 41
+   at Shop.Infrastructure.Persistence.InMemoryOrderRepository.FindAsync(Guid id, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Infrastructure\Persistence\InMemoryOrderRepository.cs:line 11
+   at Shop.Application.Orders.OrderQueries.SummaryAsync(Guid id, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Application\Orders\OrderQueries.cs:line 14
+   at Shop.Api.Controllers.OrdersController.Get(Guid id, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Api\Controllers\OrdersController.cs:line 28
+2026-11-30 09:14:09.002 +01:00 [WRN] Slow query, captured at:
+   at Shop.Infrastructure.Persistence.InMemoryOrderRepository.ForCustomerAsync(Guid customerId, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Infrastructure\Persistence\InMemoryOrderRepository.cs:line 20
+   at Shop.Application.Orders.OrderQueries.HistoryAsync(Guid customerId, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Application\Orders\OrderQueries.cs:line 19
+   at Shop.Infrastructure.Reporting.DailyReportService.CountOrdersAsync(Guid customerId, CancellationToken ct) in C:\agent\_work\3\s\src\Shop.Infrastructure\Reporting\DailyReportService.cs:line 17

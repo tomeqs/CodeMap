@@ -92,7 +92,7 @@ public sealed class McpServerTests
         Assert.Contains("analyze", c.Client.ServerInstructions);
 
         var tools = await c.Client.ListToolsAsync();
-        Assert.Equal(new[] { "analyze", "call_flow", "compare", "describe_node", "diagram", "explain_dependency", "list_findings", "overview", "propose_refactorings", "render_map", "search_nodes", "simulate", "snapshots" },
+        Assert.Equal(new[] { "analyze", "call_flow", "compare", "describe_node", "diagram", "explain_dependency", "list_findings", "overview", "propose_refactorings", "render_map", "search_nodes", "simulate", "snapshots", "stack_trace" },
             tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t =>
         {
@@ -213,6 +213,47 @@ public sealed class McpServerTests
         var (_, missing, error2) = await c.CallAsync("overview", new { graph = "nope" });
         Assert.True(error2);
         Assert.Contains("before", missing);
+    }
+
+    [Fact]
+    public async Task A_stack_trace_is_read_against_the_map()
+    {
+        await using var c = await ShopAsync();
+        var text = File.ReadAllText(Path.Combine(GoldenTests.RepoRoot(), "tests", "CodeMap.Tests", "Golden", "traces", "shop.request.txt"));
+
+        var (trace, raw, error) = await c.CallAsync("stack_trace", new { trace = text });
+
+        Assert.False(error, raw);
+        Assert.Equal("DomainException", trace.GetProperty("summary").GetString());
+        Assert.Equal(8, trace.GetProperty("stats").GetProperty("inCode").GetInt32());
+        var site = Assert.Single(trace.GetProperty("throwSites").EnumerateArray());
+        Assert.Equal("M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money)", site.GetProperty("id").GetString());
+        Assert.Equal("src/Shop.Domain/Common/Money.cs:20", site.GetProperty("at").GetString());
+        Assert.Equal("DomainException", site.GetProperty("throws").GetString());
+
+        // Frames: the compiler's names taken back to the member, .NET's runs collapsed.
+        var frames = trace.GetProperty("exceptions")[0].GetProperty("frames");
+        Assert.Equal("P:Shop.Domain.Orders.Order.Total", frames[2].GetProperty("id").GetString());
+        Assert.Equal("lambda in get_Total", frames[2].GetProperty("note").GetString());
+        var aspNet = frames.EnumerateArray().First(f => f.TryGetProperty("of", out var of) && of.GetString() == "Microsoft.AspNetCore");
+        Assert.True(aspNet.GetProperty("to").GetInt32() > aspNet.GetProperty("frame").GetInt32());
+
+        // The chain from the entry down to the throw site.
+        var chain = trace.GetProperty("chains")[0];
+        Assert.StartsWith("sequenceDiagram", chain.GetProperty("mermaid").GetString());
+        Assert.Contains("throws DomainException", chain.GetProperty("mermaid").GetString());
+        var entry = chain.GetProperty("chain");
+        Assert.Equal("RequestTimingMiddleware.InvokeAsync", entry.GetProperty("call").GetString());
+        var place = entry.GetProperty("calls")[0];
+        Assert.Equal("OrdersController.Place", place.GetProperty("call").GetString());
+        Assert.Equal("11 frames outside the code", place.GetProperty("through").GetString());
+        Assert.Equal("src/Shop.Api/Controllers/OrdersController.cs:23", place.GetProperty("at")[0].GetString());
+        Assert.Contains(trace.GetProperty("ids").EnumerateArray(), id => id.GetString() == site.GetProperty("id").GetString());
+        Assert.Contains("describe_node", trace.GetProperty("next").GetString());
+
+        var (_, message, failed) = await c.CallAsync("stack_trace", new { trace = "Nothing to see here." });
+        Assert.True(failed);
+        Assert.Contains("No stack frames", message);
     }
 
     [Fact]

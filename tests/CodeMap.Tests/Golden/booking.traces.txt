@@ -1,0 +1,48 @@
+## booking.cancel.txt
+exception 0 System.ArgumentNullException parent - depth 0: Cancel needs a value. (Parameter 'Cancel')
+  #0 code M:Booking.Domain.Common.Guard.NotNull``1(``0,System.String) | - | Booking.Domain | 7
+  #1 code M:Booking.Domain.Reservations.ReservationRules.RequireForCancel(Booking.Domain.Reservations.Reservation) | - | Booking.Domain | 13
+  #2 code M:Booking.Infrastructure.Services.ReservationService.Cancel(Booking.Domain.Reservations.ReservationId) | - | Booking.Infrastructure | 31
+  #3 code M:Booking.Api.Controllers.ReservationsController.Cancel(System.Guid) | - | Booking.Api | 29
+  #4 outside - | - | lambda_method | -
+  #5 outside - | - | Microsoft.AspNetCore | -
+  #6 outside - | - | Microsoft.AspNetCore | -
+  #7 outside - | - | Microsoft.AspNetCore | -
+  #8 outside - | - | Microsoft.AspNetCore | -
+frames 9, in code 4, methods 4, types 4, depth 3
+throws: M:Booking.Domain.Common.Guard.NotNull``1(``0,System.String)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as ReservationsController
+    participant P1 as ReservationService
+    participant P2 as ReservationRules
+    participant P3 as Guard
+    Note over P0: Cancel()
+    P0->>P1: Cancel()
+    activate P1
+    P1->>P2: RequireForCancel()
+    activate P2
+    P2->>P3: NotNull#60;T#62;() (throws ArgumentNullException)
+    deactivate P2
+    deactivate P1
+
+## booking.pl-framework.txt
+exception 0 System.InvalidOperationException parent - depth 0: Nie można zarezerwować pokoju 12
+  #0 code M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest) | - | Booking.Api | 24
+  #1 outside - | - | lambda_method | -
+  #2 outside - | - | Microsoft.AspNetCore | -
+exception 1 System.ArgumentException parent 0 depth 1: A room is needed. A guest is needed.
+  #0 code M:Booking.Infrastructure.Services.ReservationService.Book(System.String,System.String,System.Int32) | - | Booking.Infrastructure | 20
+  #1 code M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest) | - | Booking.Api | 23
+frames 5, in code 3, methods 2, types 2, depth 1
+throws: M:Booking.Infrastructure.Services.ReservationService.Book(System.String,System.String,System.Int32)
+wraps: M:Booking.Api.Controllers.ReservationsController.Create(Booking.Contracts.Dto.CreateReservationRequest)
+
+sequenceDiagram
+    autonumber
+    participant P0 as ReservationsController
+    participant P1 as ReservationService
+    Note over P0: Create() (throws InvalidOperationException)
+    P0->>P1: Book() (throws ArgumentException)

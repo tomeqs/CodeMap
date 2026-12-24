@@ -175,6 +175,11 @@ jobs:
           for map in shop booking shop-py shop-cpp shop-swift; do
             node ../tests/CodeMap.Tests/Golden/flows.mjs ../tests/CodeMap.Tests/Golden/$map.codemap.json | diff - ../tests/CodeMap.Tests/Golden/$map.flows.txt
           done
+      - name: The stack traces the C# port is tested against match stacktrace.js (codemap mcp's stack_trace = the Trace view)
+        run: |
+          for map in shop booking trace-probe; do
+            node ../tests/CodeMap.Tests/Golden/traces.mjs ../tests/CodeMap.Tests/Golden/$map.codemap.json | diff - ../tests/CodeMap.Tests/Golden/$map.traces.txt
+          done
       - name: The viewer built into the CLI matches the sources
         run: git diff --exit-code --stat -- ../src/CodeMap.Cli/Assets/viewer.html
       - name: Smoke tests on WebGPU and WebGL 2 (headless Chromium without a GPU)

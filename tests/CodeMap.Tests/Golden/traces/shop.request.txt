@@ -1,0 +1,25 @@
+fail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]
+      An unhandled exception has occurred while executing the request.
+      Shop.Domain.Common.DomainException: Cannot add EUR and USD
+         at Shop.Domain.Common.Money.EnsureSameCurrency(Money left, Money right) in /home/runner/work/shop/shop/src/Shop.Domain/Common/Money.cs:line 20
+         at Shop.Domain.Common.Money.op_Addition(Money left, Money right) in /home/runner/work/shop/shop/src/Shop.Domain/Common/Money.cs:line 10
+         at Shop.Domain.Orders.Order.<>c.<get_Total>b__22_0(Money sum, OrderLine line) in /home/runner/work/shop/shop/src/Shop.Domain/Orders/Order.cs:line 23
+         at System.Linq.Enumerable.Aggregate[TSource,TAccumulate](IEnumerable`1 source, TAccumulate seed, Func`3 func)
+         at Shop.Domain.Orders.Order.get_Total() in /home/runner/work/shop/shop/src/Shop.Domain/Orders/Order.cs:line 23
+         at Shop.Application.Pricing.PricingCalculator.Calculate(Order order, Customer customer, String coupon) in /home/runner/work/shop/shop/src/Shop.Application/Pricing/PricingCalculator.cs:line 23
+         at Shop.Application.Orders.PlaceOrderHandler.HandleAsync(PlaceOrderCommand command, CancellationToken ct) in /home/runner/work/shop/shop/src/Shop.Application/Orders/PlaceOrderHandler.cs:line 44
+         at Shop.Api.Controllers.OrdersController.Place(PlaceOrderCommand command, CancellationToken ct) in /home/runner/work/shop/shop/src/Shop.Api/Controllers/OrdersController.cs:line 23
+         at lambda_method5(Closure, Object)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, ValueTask`1 actionResultValueTask)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeNextActionFilterAsync>g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeInnerFilterAsync()
+      --- End of stack trace from previous location ---
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeFilterPipelineAsync>g__Awaited|20_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+         at Microsoft.AspNetCore.Routing.EndpointMiddleware.<Invoke>g__AwaitRequestTask|7_0(Endpoint endpoint, Task requestTask, ILogger logger)
+         at Shop.Api.RequestTimingMiddleware.InvokeAsync(HttpContext context, RequestDelegate next) in /home/runner/work/shop/shop/src/Shop.Api/RequestTimingMiddleware.cs:line 14
+         at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)

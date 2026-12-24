@@ -27,11 +27,13 @@ export class LayeredView extends GalaxyView {
   }
 
   /**
-   * @param layering { layerOf: Map<id, index>, layers: [{ title, color }] } from the bottom up.
+   * @param layering { layerOf: Map<id, index>, layers: [{ title, color }], tints?: Map<id, css colour> } from the bottom up.
    * Links may carry `violation: 'error' | 'warning'`.
    */
   build(units, links, state, layering) {
     this.layering = layering;
+    // Units with a colour of their own (the Trace view's throw sites), over the colour mode's.
+    this.tints = layering.tints?.size ? new Map([...layering.tints].map(([id, css]) => [id, new Color(css)])) : null;
     super.build(units, links, state, []);
     this.stage.setBloom(0.85, 0.55, 0.18);
     this.buildPlanes();
@@ -178,7 +180,7 @@ export class LayeredView extends GalaxyView {
       text: plane.layer.title,
       position: new Vector3(plane.center.x + plane.radius * 0.72, plane.center.y, plane.center.z + plane.radius * 0.72),
       cls: 'l-district',
-      force: true,
+      force: !this.unitLabelsFirst,
       offsetY: 0,
       opacity: 0.95,
     }));

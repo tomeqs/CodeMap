@@ -1,0 +1,122 @@
+## shop.old-build.txt
+exception 0 System.InvalidOperationException parent - depth 0: Pricing failed for order 7d1c
+  #0 code M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken) | - | Shop.Application | 44
+  #1 code M:Shop.Api.Controllers.OrdersController.Place(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken) | - | Shop.Api | 23
+  #2 outside - | - | Microsoft.AspNetCore | -
+exception 1 Shop.Domain.Common.DomainException parent 0 depth 1: Cannot add EUR and USD
+  #0 code M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money) | - | Shop.Domain | 20
+  #1 code M:Shop.Domain.Common.Money.op_Addition(Shop.Domain.Common.Money,Shop.Domain.Common.Money) | - | Shop.Domain | 10
+  #2 code P:Shop.Domain.Orders.Order.Total | lambda in get_Total | Shop.Domain | 27 | line-outside
+  #3 outside - | - | System.Linq | -
+  #4 code P:Shop.Domain.Orders.Order.Total | - | Shop.Domain | 27 | line-outside
+  #5 file M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String) | - | Shop.Application | 23
+exception 2 System.Text.Json.JsonException parent - depth 0: The JSON value could not be converted to Shop.Domain.Orders.OrderStatus. Path: $.status
+  #0 outside - | - | System.Text | -
+  #1 missing - | - | Shop.Api | 41
+  #2 code M:Shop.Infrastructure.Persistence.InMemoryOrderRepository.FindAsync(System.Guid,System.Threading.CancellationToken) | - | Shop.Infrastructure | 11
+  #3 code M:Shop.Application.Orders.OrderQueries.SummaryAsync(System.Guid,System.Threading.CancellationToken) | - | Shop.Application | 14
+  #4 code M:Shop.Api.Controllers.OrdersController.Get(System.Guid,System.Threading.CancellationToken) | - | Shop.Api | 28
+exception 3 - parent - depth 0: 
+  #0 code M:Shop.Infrastructure.Persistence.InMemoryOrderRepository.ForCustomerAsync(System.Guid,System.Threading.CancellationToken) | - | Shop.Infrastructure | 20
+  #1 code M:Shop.Application.Orders.OrderQueries.HistoryAsync(System.Guid,System.Threading.CancellationToken) | - | Shop.Application | 19
+  #2 code M:Shop.Infrastructure.Reporting.DailyReportService.CountOrdersAsync(System.Guid,System.Threading.CancellationToken) | - | Shop.Infrastructure | 17
+frames 17, in code 13, methods 12, types 8, depth 5
+throws: M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money), M:Shop.Infrastructure.Persistence.InMemoryOrderRepository.FindAsync(System.Guid,System.Threading.CancellationToken), M:Shop.Infrastructure.Persistence.InMemoryOrderRepository.ForCustomerAsync(System.Guid,System.Threading.CancellationToken)
+wraps: M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken)
+
+sequenceDiagram
+    autonumber
+    participant P0 as OrdersController
+    participant P1 as PlaceOrderHandler
+    participant P2 as PricingCalculator
+    participant P3 as Order
+    participant P4 as Money
+    Note over P0: Place()
+    P0->>P1: HandleAsync() (throws InvalidOperationException)
+    activate P1
+    P1->>P2: Calculate()
+    activate P2
+    P2->>P3: Total()
+    activate P3
+    P3->>P4: operator +()
+    activate P4
+    P4->>P4: EnsureSameCurrency() (throws DomainException)
+    deactivate P4
+    deactivate P3
+    deactivate P2
+    deactivate P1
+
+sequenceDiagram
+    autonumber
+    participant P0 as OrdersController
+    participant P1 as OrderQueries
+    participant P2 as InMemoryOrderRepository
+    Note over P0: Get()
+    P0->>P1: SummaryAsync()
+    activate P1
+    P1->>P2: FindAsync() (throws JsonException)
+    deactivate P1
+
+sequenceDiagram
+    autonumber
+    participant P0 as DailyReportService
+    participant P1 as OrderQueries
+    participant P2 as InMemoryOrderRepository
+    Note over P0: CountOrdersAsync()
+    P0->>P1: HistoryAsync()
+    activate P1
+    P1->>P2: ForCustomerAsync() (throws exception)
+    deactivate P1
+
+## shop.request.txt
+exception 0 Shop.Domain.Common.DomainException parent - depth 0: Cannot add EUR and USD
+  #0 code M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money) | - | Shop.Domain | 20
+  #1 code M:Shop.Domain.Common.Money.op_Addition(Shop.Domain.Common.Money,Shop.Domain.Common.Money) | - | Shop.Domain | 10
+  #2 code P:Shop.Domain.Orders.Order.Total | lambda in get_Total | Shop.Domain | 23
+  #3 outside - | - | System.Linq | -
+  #4 code P:Shop.Domain.Orders.Order.Total | - | Shop.Domain | 23
+  #5 code M:Shop.Application.Pricing.PricingCalculator.Calculate(Shop.Domain.Orders.Order,Shop.Domain.Customers.Customer,System.String) | - | Shop.Application | 23
+  #6 code M:Shop.Application.Orders.PlaceOrderHandler.HandleAsync(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken) | - | Shop.Application | 44
+  #7 code M:Shop.Api.Controllers.OrdersController.Place(Shop.Application.Orders.PlaceOrderCommand,System.Threading.CancellationToken) | - | Shop.Api | 23
+  #8 outside - | - | lambda_method | -
+  #9 outside - | - | Microsoft.AspNetCore | -
+  #10 outside - | - | Microsoft.AspNetCore | -
+  #11 outside - | - | Microsoft.AspNetCore | -
+  #12 outside - | - | Microsoft.AspNetCore | -
+  #13 outside - | - | Microsoft.AspNetCore | -
+  #14 outside - | - | Microsoft.AspNetCore | -
+  #15 outside - | - | Microsoft.AspNetCore | - | after-boundary
+  #16 outside - | - | Microsoft.AspNetCore | -
+  #17 outside - | - | Microsoft.AspNetCore | -
+  #18 outside - | - | Microsoft.AspNetCore | -
+  #19 code M:Shop.Api.RequestTimingMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Http.RequestDelegate) | - | Shop.Api | 14
+  #20 outside - | - | Microsoft.AspNetCore | -
+frames 21, in code 8, methods 7, types 6, depth 6
+throws: M:Shop.Domain.Common.Money.EnsureSameCurrency(Shop.Domain.Common.Money,Shop.Domain.Common.Money)
+wraps: -
+
+sequenceDiagram
+    autonumber
+    participant P0 as RequestTimingMiddleware
+    participant P1 as OrdersController
+    participant P2 as PlaceOrderHandler
+    participant P3 as PricingCalculator
+    participant P4 as Order
+    participant P5 as Money
+    Note over P0: InvokeAsync()
+    P0->>P1: Place()
+    activate P1
+    P1->>P2: HandleAsync()
+    activate P2
+    P2->>P3: Calculate()
+    activate P3
+    P3->>P4: Total()
+    activate P4
+    P4->>P5: operator +()
+    activate P5
+    P5->>P5: EnsureSameCurrency() (throws DomainException)
+    deactivate P5
+    deactivate P4
+    deactivate P3
+    deactivate P2
+    deactivate P1

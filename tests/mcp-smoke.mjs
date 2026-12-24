@@ -97,7 +97,7 @@ try {
 
   const { tools } = await request('tools/list', {});
   const names = tools.map((t) => t.name);
-  for (const name of ['analyze', 'overview', 'list_findings', 'propose_refactorings', 'simulate', 'compare', 'diagram', 'render_map']) {
+  for (const name of ['analyze', 'overview', 'list_findings', 'propose_refactorings', 'simulate', 'compare', 'diagram', 'render_map', 'stack_trace']) {
     if (!names.includes(name)) throw new Error(`tools/list has no ${name}: ${names.join(', ')}`);
   }
   check(true, `tools/list: ${names.length} tools`);
@@ -117,6 +117,18 @@ try {
 
   const diagram = (await call('diagram', { kind: 'dependencies' })).json;
   check(/^(flowchart|graph)/m.test(diagram.mermaid ?? ''), 'diagram: Mermaid');
+
+  const trace = (
+    await call('stack_trace', {
+      trace: [
+        'Shop.Domain.Common.DomainException: Cannot add EUR and USD',
+        '   at Shop.Domain.Common.Money.EnsureSameCurrency(Money left, Money right) in /build/src/Shop.Domain/Common/Money.cs:line 20',
+        '   at Shop.Domain.Common.Money.op_Addition(Money left, Money right) in /build/src/Shop.Domain/Common/Money.cs:line 10',
+        '   at Shop.Api.Controllers.OrdersController.Place(PlaceOrderCommand command, CancellationToken ct) in /build/src/Shop.Api/Controllers/OrdersController.cs:line 23',
+      ].join('\n'),
+    })
+  ).json;
+  check(trace.throwSites?.[0]?.at === 'src/Shop.Domain/Common/Money.cs:20', `stack_trace: ${trace.summary}, thrown at ${trace.throwSites?.[0]?.at}`);
 
   try {
     const { result, json } = await call('render_map', { width: 800, height: 500 });
